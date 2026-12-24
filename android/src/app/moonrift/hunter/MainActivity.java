@@ -1,0 +1,59 @@
+package app.moonrift.hunter;
+
+import android.app.Activity;
+import android.os.Build;
+import android.os.Bundle;
+import android.view.View;
+import android.view.WindowManager;
+import android.webkit.*;
+import java.io.IOException;
+import java.util.Collections;
+
+/** Shows the game full screen. All files ship inside the app, and it has no internet permission. */
+public class MainActivity extends Activity {
+  private static final String HOST = "moonrift.local";
+  private WebView web;
+
+  @Override protected void onCreate(Bundle state) {
+    super.onCreate(state);
+    getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    if (Build.VERSION.SDK_INT >= 28) {
+      WindowManager.LayoutParams p = getWindow().getAttributes();
+      p.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+      getWindow().setAttributes(p);
+    }
+    web = new WebView(this);
+    web.setBackgroundColor(0xff071a20);
+    web.setOverScrollMode(View.OVER_SCROLL_NEVER);
+    WebSettings s = web.getSettings();
+    s.setJavaScriptEnabled(true);
+    s.setDomStorageEnabled(true);
+    s.setMediaPlaybackRequiresUserGesture(false);
+    s.setTextZoom(100);
+    s.setAllowFileAccess(false);
+    web.setWebViewClient(new WebViewClient() {
+      @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
+        String path = r.getUrl().getPath();
+        if (!HOST.equals(r.getUrl().getHost()) || path == null) return missing();
+        try {
+          return new WebResourceResponse(mime(path), "utf-8", 200, "OK", Collections.<String, String>emptyMap(), getAssets().open("www" + path));
+        } catch (IOException e) { return missing(); }
+      }
+      @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return !HOST.equals(r.getUrl().getHost()); }
+    });
+    setContentView(web);
+    web.loadUrl("https://" + HOST + "/index.html");
+  }
+  private static WebResourceResponse missing() { return new WebResourceResponse("text/plain", "utf-8", 404, "Not found", Collections.<String, String>emptyMap(), new java.io.ByteArrayInputStream(new byte[0])); }
+  private static String mime(String p) { return p.endsWith(".js") ? "text/javascript" : p.endsWith(".html") ? "text/html" : p.endsWith(".woff2") ? "font/woff2" : "application/octet-stream"; }
+
+  @Override public void onWindowFocusChanged(boolean focus) {
+    super.onWindowFocusChanged(focus);
+    if (focus) getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+      | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+  }
+  @Override protected void onPause() { super.onPause(); web.onPause(); }
+  @Override protected void onResume() { super.onResume(); web.onResume(); }
+  @Override protected void onDestroy() { web.destroy(); super.onDestroy(); }
+  @Override public void onBackPressed() { web.evaluateJavascript("window.gameBack&&gameBack()", v -> { if (!"true".equals(v)) finish(); }); }
+}

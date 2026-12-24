@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Moonrift Hunter</title>
+<meta name="claude:search" content="An open-world samurai action game in the browser. The player rides and fights across a windswept island built from real elevation data, with lakes, villages, shops, resources to gather, sword stances, parries and duels, ten clockwork machine bosses and two secret ones. Keyboard, mouse and touch controls. Action RPG, soulslike, open world.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<style>
+@font-face{font-family:Title;src:url(fonts/title.woff2)}@font-face{font-family:Body;font-weight:500;src:url(fonts/body500.woff2)}@font-face{font-family:Body;font-weight:700;src:url(fonts/body700.woff2)}
+:root{--ink:#141013;--paper:#f3e8d2;--red:#d8402c;--gold:#e6b04a;--blue:#58d8e8;--l:max(16px,env(safe-area-inset-left));--r:max(16px,env(safe-area-inset-right));--t:max(12px,env(safe-area-inset-top));--b:max(16px,env(safe-area-inset-bottom))}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--ink);color:var(--paper);font:500 16px/1.45 Body,system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none;overscroll-behavior:none}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;touch-action:none}button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<canvas id="c"></canvas>
+<style>
+#hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 1px 4px #000c}#hud button{pointer-events:auto}
+#me{position:absolute;left:var(--l);top:var(--t);width:min(280px,34vw)}
+.bar{height:11px;background:#0a0608a8;margin:4px 0;overflow:hidden}.bar i{display:block;height:100%;transform-origin:left;background:var(--red)}.bar.g{height:4px}.bar.g i{background:var(--paper)}
+#pips{display:flex;gap:7px;margin:7px 0}#pips i{width:15px;height:15px;transform:rotate(45deg);background:#0a0608a8;position:relative;overflow:hidden}#pips i b{position:absolute;inset:0;background:var(--gold);transform-origin:left}
+#purse{font-size:14px;line-height:1.5}#purse b{color:var(--gold)}
+#comp{position:absolute;left:50%;top:var(--t);width:min(360px,36vw);height:26px;transform:translateX(-50%);overflow:hidden;-webkit-mask:linear-gradient(90deg,#0000,#000 20% 80%,#0000);mask:linear-gradient(90deg,#0000,#000 20% 80%,#0000)}
+#comp span{position:absolute;left:50%;top:2px;font-weight:700;font-size:14px;white-space:nowrap}#comp .q{color:var(--gold)}
+#goal{position:absolute;right:var(--r);top:calc(var(--t) + 56px);width:min(230px,30vw);text-align:right;font-size:14px}#goal b{font:400 19px/1.1 Title,serif;display:block;margin-bottom:3px}
+.ic{width:44px;height:44px;background:#0a0608a0;display:grid;place-items:center;border-radius:50%}.ic svg{width:22px;fill:none;stroke:var(--paper);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#tr{position:absolute;right:var(--r);top:var(--t);display:flex;gap:8px}
+#boss{position:absolute;left:50%;bottom:calc(var(--b) + 6px);width:min(560px,46vw);transform:translateX(-50%);text-align:center}#boss b{font:400 23px/1.1 Title,serif}#boss .bar{height:9px}#boss .s{height:4px}#boss .s i{background:var(--gold)}
+#msg{position:absolute;left:0;right:0;top:21%;text-align:center;font:400 clamp(28px,6vw,54px)/1.08 Title,serif;opacity:0;transition:opacity .35s;text-shadow:0 2px 20px #000d}#msg small{display:block;font:500 16px/1.45 Body;margin:8px auto 0;max-width:46ch;padding:0 16px}
+#feed{position:absolute;left:var(--l);top:46%;font-size:15px}#feed div{animation:fd 3.4s forwards}@keyframes fd{0%{opacity:0;transform:translateX(-14px)}8%,80%{opacity:1;transform:none}to{opacity:0}}
+#act{position:absolute;left:50%;bottom:calc(var(--b) + 84px);transform:translateX(-50%);background:var(--paper);color:var(--ink);padding:10px 20px;font-weight:700;text-shadow:none;max-width:78vw}#act kbd,.k{font:700 13px Body;background:var(--ink);color:var(--paper);padding:2px 7px;margin-right:9px}
+#nums span{position:absolute;left:0;top:0;font:700 20px/1 Body;will-change:transform}
+#fx{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(transparent 42%,#a01408c0)}
+.bars i{position:fixed;left:0;right:0;height:0;background:#080507;transition:height .35s;pointer-events:none}.bars i:first-child{top:0}.bars i:last-child{bottom:0}.bars.on i{height:11vh}
+#pad{position:absolute;right:var(--r);bottom:var(--b);width:266px;height:246px}
+.act{position:absolute;border-radius:50%;background:#120b0dc4;box-shadow:0 0 0 1.5px #f3e8d277;display:grid;place-items:center;overflow:hidden}.act svg{width:54%;fill:none;stroke:var(--paper);stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round}.act:active{transform:scale(.92)}.act em{position:absolute;right:9px;bottom:5px;font:700 13px Body}
+#bA{right:0;bottom:0;width:90px;height:90px;background:var(--red)}#bH{right:98px;bottom:0;width:62px;height:62px}#bD{right:0;bottom:100px;width:62px;height:62px}#bG{right:80px;bottom:76px;width:70px;height:70px}#bK{right:72px;bottom:156px;width:54px;height:54px}#bM{right:138px;bottom:140px;width:52px;height:52px}#bX{right:168px;bottom:70px;width:54px;height:54px}#bS{right:172px;bottom:0;width:58px;height:58px}#bL{right:0;bottom:172px;width:52px;height:52px}
+#stick{position:absolute;width:124px;height:124px;margin:-62px;border-radius:50%;border:2px solid #f3e8d255;background:#120b0d33;left:calc(var(--l) + 78px);bottom:calc(var(--b) + 14px);opacity:.6}#stick i{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px;border-radius:50%;background:#f3e8d2bb}
+#tl{position:absolute;left:calc(var(--l) + 150px);bottom:var(--b);display:flex;gap:8px}
+body:not(.touch) .tch{display:none!important}
+#st{position:absolute;left:var(--l);bottom:var(--b);font-size:14px}#st b{font:400 22px/1.1 Title,serif;display:block}body.touch #st{left:auto;right:calc(var(--r) + 272px)}
+@media(max-width:620px){#me{width:44vw}#goal{top:calc(var(--t) + 56px);width:46vw}#comp{top:calc(var(--t) + 148px);width:80vw}#boss{bottom:auto;top:calc(var(--t) + 182px);width:86vw}#act{bottom:calc(var(--b) + 268px)}#st,body.touch #st{left:var(--l);right:auto;bottom:calc(var(--b) + 172px)}#tl{left:var(--l);bottom:calc(var(--b) + 206px)}#pad{width:220px}#bS{right:160px;bottom:2px;width:50px;height:50px}#bX{right:156px}}
+</style>
+<div id="hud" class="hide">
+ <div id="nums"></div>
+ <div id="me"><div class="bar"><i id="hp"></i></div><div class="bar g"><i id="gd"></i></div><div id="pips"></div><div id="purse"></div></div>
+ <div id="comp"></div>
+ <div id="tr"><button class="ic" id="bMap" aria-label="Map"><svg viewBox="0 0 24 24"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15"/></svg></button><button class="ic" id="bPause" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button></div>
+ <div id="goal"></div><div id="feed"></div><div id="msg"></div>
+ <button id="act" class="hide"></button>
+ <div id="boss" class="hide"><b id="bn"></b><div class="bar"><i id="bh"></i></div><div class="bar s"><i id="bs"></i></div></div>
+ <div id="st"></div>
+ <div id="stick" class="tch"><i></i></div>
+ <div id="tl" class="tch"><button class="ic" id="bW" aria-label="Guiding wind"><svg viewBox="0 0 24 24"><path d="M3 9h11a3 3 0 1 0-3-3M3 13h15a3 3 0 1 1-3 3M3 17h7"/></svg></button><button class="ic" id="bR" aria-label="Horse"><svg viewBox="0 0 24 24"><path d="M6 21c0-6 1-9 4-11L8 6l4 1 2-3 1 4c3 2 4 5 4 8l-4 1-2-3c-1 3-1 5 0 7"/></svg></button></div>
+ <div id="pad" class="tch">
+  <button class="act" id="bA" aria-label="Light attack"><svg viewBox="0 0 24 24"><path d="M4 20 19 5M19 5l-1-2-3 1M7 14l3 3"/></svg></button>
+  <button class="act" id="bH" aria-label="Heavy attack"><svg viewBox="0 0 24 24"><path d="M12 3v14M7 12l5 6 5-6M4 21h16"/></svg></button>
+  <button class="act" id="bG" aria-label="Guard and parry"><svg viewBox="0 0 24 24"><path d="M12 3 5 6v6c0 5 3 7 7 9 4-2 7-4 7-9V6z"/></svg></button>
+  <button class="act" id="bD" aria-label="Dodge"><svg viewBox="0 0 24 24"><path d="m5 5 7 7-7 7M12 5l7 7-7 7"/></svg></button>
+  <button class="act" id="bK" aria-label="Kunai"><svg viewBox="0 0 24 24"><path d="M20 4 9 11l4 4zM9 15l-5 5"/></svg><em id="kn"></em></button>
+  <button class="act" id="bM" aria-label="Moon Cut"><svg viewBox="0 0 24 24"><path d="M8 3c11 2 11 16 0 18 5-5 5-13 0-18z"/></svg></button>
+  <button class="act" id="bX" aria-label="Heal"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+  <button class="act" id="bS" aria-label="Change stance"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5l2 2M20 4v5h-5M20 12a8 8 0 0 1-14 5l-2-2M4 20v-5h5"/></svg></button>
+  <button class="act" id="bL" aria-label="Lock on"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
+ </div>
+</div>
+<div class="bars" id="bars"><i></i><i></i></div><div id="fx"></div>
+<style>
+.screen{position:fixed;inset:0;overflow:auto;touch-action:pan-y;padding:var(--t) var(--r) var(--b) var(--l);display:flex}
+#title{align-items:flex-end}#title>div{padding:0 0 min(6vh,50px) min(5vw,60px);max-width:560px}
+h1{font:400 clamp(46px,11vmin,104px)/.95 Title,serif;margin:0 0 14px;text-shadow:0 3px 30px #000a}h2{font:400 clamp(28px,6vmin,42px)/1.05 Title,serif;margin:0 0 8px}h3{font:400 21px/1.1 Title,serif;margin:0}
+p{margin:0 0 14px;max-width:52ch}#title p{text-shadow:0 1px 8px #000d}
+.go{display:inline-block;padding:13px 28px;background:var(--red);color:#fff;font:400 21px/1.1 Title,serif;margin:0 6px 8px 0;touch-action:manipulation}.go.alt{background:#0a0608b8;color:var(--paper)}.go:disabled{opacity:.45}
+#panel{background:#0e090be8;align-items:safe center;justify-content:safe center}#panel>div{width:min(760px,100%)}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 16px;align-items:center;padding:11px 0;border-bottom:1px solid #f3e8d226}.row small{display:block;opacity:.85;font-size:14px}.row .go{margin:0;padding:10px 18px;font-size:18px}
+.keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:6px 20px;font-size:15px;margin:10px 0 16px}
+#map{background:#0e090bf2;align-items:safe center;justify-content:safe center;gap:22px;flex-wrap:wrap}#mw{position:relative;height:min(86vh,1000px);aspect-ratio:1/2}#mw canvas{width:100%;height:100%;display:block}
+#mw button{position:absolute;width:32px;height:32px;margin:-16px;display:grid;place-items:center}#mw button::before{content:'';width:12px;height:12px;background:var(--c,#fff);box-shadow:0 0 0 2px #1a1012;transform:rotate(45deg)}#mw .v::before,#mw .s::before{border-radius:50%}#mw .on::before{box-shadow:0 0 0 2px #1a1012,0 0 0 5px var(--red)}#mw .me::before{width:0;height:0;background:none;box-shadow:none;border:8px solid #0000;border-bottom:18px solid #d8402c;border-top:0;transform:rotate(var(--a))}
+#mi{width:min(300px,86vw)}#load{position:fixed;inset:0;background:var(--ink);display:grid;place-items:center;font:400 26px Title,serif}
+</style>
+<div id="title" class="screen hide"><div><h1>Moonrift Hunter</h1><p id="intro">Ten war machines hold the island road. Gather embers, sharpen your blade, and follow the wind north.</p><button class="go" id="start">Begin</button><button class="go alt" id="how">Controls</button><button class="go alt hide" id="fresh">New journey</button></div></div>
+<div id="panel" class="screen hide"><div id="pb"></div></div>
+<div id="map" class="screen hide"><div id="mw"><canvas id="mc"></canvas></div><div id="mi"></div></div>
+<div id="load">Raising the island</div>
+<script type="module" src="game.js"></script>
+</body></html>

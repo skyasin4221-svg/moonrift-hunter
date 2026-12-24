@@ -1,0 +1,9 @@
+node_modules/
+*.keystore
+*.jks
+*.apk
+*.idsig
+__pycache__/
+shots/
+*.npy
+.env

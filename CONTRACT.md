@@ -1,0 +1,18 @@
+# Moonrift Hunter: how the parts fit together
+Browser game, three.js r170, plain ES modules in /home/claude/game/www, no build step while developing. It is later bundled by esbuild (iife, one file) for Windows and Android, so no top-level await and no runtime fetches of local files. No image, sound or model files: everything is generated in code. All original: no names, characters or assets from any existing game.
+Files: game.js (rules, combat, bosses, UI flow), isle.js (world), props.js (building material, particles, flat fx), kit.js (toon shader, merge), cast.js (people), cast-data.js (packed meshes from hero/folk.py + hero/pack.mjs), anim.js (poses, IK, cloth), machines.js (bosses, horse), post.js (bloom, tone mapping), audio.js, data.js (balance, talk), island-data.js (from dem/bake.py), index.html (UI + CSS), mods.js (list of modules).
+World: metres, y up, +x east, +z south, hero yaw 0 faces +z. `sites` have kind: village, boss, secret, camp, lake, well, shrine, dojo (r 19, 'Windfold Dojo'), festival (r 25, 'Lantern Meadow'), grove (r 14, blossom groves). x, z, y, r, name.
+## Module object (all members optional)
+step(dt, edt), draw(dt), hud(dt), near(add) with add(x, z, label, fn, radius=2.7) to offer an "E / tap" action, menu() -> [{label, fn}] for the pause screen, hp() -> bonus max health, power(e, o) -> damage multiplier, saveHero(src) -> true to stop a killing blow, fallen() -> true to handle death yourself, on: {event(data)}.
+Events: perfectDodge, dodged, parry (src), hurt {src,dmg}, hit {e,d,o}, broken e, kill e, spared e, wake n, bossDown {b,n,last}, model type.
+A foe with noKill=true is never killed: 'spared' fires at 0 health.
+## Taking over control (mini-games, films, lessons)
+Set X.control = {step(dt), camera(dt, cam, look), press(name), release()} and set it back to null when done. While set, the normal hero step, camera and prompts are off. press names: atk heavy dash kunai heal moon dance horse. release fires when attack is let go. X.input.x/y hold the move stick, X.yaw/X.pitch the look direction. X.film(true) shows cinema bars.
+## Rules
+- X.save is the saved game. Keep your own data under one key, e.g. X.save.pets ??= {}. Call X.store() after changes. X.save is replaced on a new journey: never cache it.
+- People: X.makeChar(type) -> c; X.scene.add(c.g); set c.g.position/rotation.y; each frame X.setPose(c, pose, rate, dt), X.cloth(c, forwardSpeed, sideSpeed, 0, turn, wind, dt), X.ik(c, X.ground); dispose with X.scene.remove(c.g); c.dispose(). Poses: X.POSE, X.GUARD, X.calm(t), X.gait(phase, fwd, right, speed, armed, stance), X.mix(X.MOVE.s1, 0..1). Foes: X.spawnMan('raider'|'lancer'|'archer'|'brute', x, z, site).
+- UI: add your own <style> and elements from your module (prefix ids and classes with your module name). Look: ink black #141013, paper #f3e8d2, red #d8402c, gold #e6b04a; fonts Title and Body; touch targets 44px+, text at least 14px; sentence case; no emoji; no em dashes in player text. Must work with mouse and keyboard, and with touch (X.TOUCH), in landscape and portrait.
+- Text people type or receive from the network is set with textContent only.
+- 60 fps on a laptop: no per-frame allocations in bulk, few draw calls, dispose what you remove.
+## Testing
+g1.py has boot(p, w, h, touch, q, save) and STEP. The page is frozen for tests (game.hold = true): advance with STEP=[frames, blind]; blind=True skips drawing. Software rendering is slow: draw only frames you will look at, at 1100x620 or smaller, and run at most one browser test at a time with `timeout`. Screenshots: save under /home/claude/game/shots/<your module>/. Only kill processes you started.
