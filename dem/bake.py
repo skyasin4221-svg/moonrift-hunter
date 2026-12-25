@@ -63,7 +63,7 @@ wat=np.zeros((H,W));rivers=[]
 for s in lakes:
     d0=np.hypot(yy-s['j'],xx-s['i'])*S;ang=np.arctan2(yy-s['j'],xx-s['i']);R=(s['r']-5)*(1+.16*np.sin(ang*2+s['j'])+.09*np.sin(ang*3+s['i'])+.05*np.sin(ang*5));d=d0/R
     L=max(2.4,float(np.percentile(h[(d>.9)&(d<1.35)],22)));s['level']=L;s['R']=s['r']-5
-    rim=np.clip((d-1.0)/.75,0,1);rim=rim*rim*(3-2*rim);tgt=np.where(d<1,L-.25-3.4*(1-d**2.2),L+.35+(d-1)*2.2);h[:]=h*rim+tgt*(1-rim);wat=np.maximum(wat,d<1.05)
+    rim=np.clip((d-1.0)/.75,0,1);rim=rim*rim*(3-2*rim);tgt=np.where(d<1,L-.25-3.4*(1-d**2.2),L+.35+(d-1)*2.2);h[:]=h*rim+tgt*(1-rim);wat=np.maximum(wat,d<1.05);s_d=globals().setdefault('LD',{});s_d[s['name']]=d
 # ---- rivers: cheapest downhill route from each lake to the sea
 for s in lakes:
     cost=np.where(h>0,1+np.maximum(h-s['level']+1.0,0)*2.5+h*.05,.3)
@@ -76,11 +76,12 @@ for s in lakes:
     p=np.array(best[0],float);p=np.c_[nd.gaussian_filter1d(p[:,0],2.5,mode='nearest'),nd.gaussian_filter1d(p[:,1],2.5,mode='nearest')]
     keep=np.hypot(p[:,0]-s['j'],p[:,1]-s['i'])*S>s['R']*.8;p=p[np.argmax(keep):];n=len(p);bed=np.array([h[int(round(a)),int(round(b))] for a,b in p]);lv=np.minimum.accumulate(np.minimum(np.linspace(s['level'],0.02,n),np.maximum(bed-.25,.02)));lv=nd.gaussian_filter1d(lv,2,mode='nearest');lv[0]=s['level'];lv=np.minimum.accumulate(lv)
     if s['level']>15:
-        st=5.0;q=lv/st;f=q-np.floor(q);lv=np.where(lv>3,np.maximum((np.floor(q)+np.clip((f-.62)/.10,0,1)*.93+f*.07)*st,.6),lv);lv=np.minimum(lv,s['level']);lv[0]=s['level'];lv=np.minimum.accumulate(lv)
+        ex=np.array([LD[s['name']][int(round(a)),int(round(b))] for a,b in p]);a_=int(np.argmax(ex>1.16));lv=np.r_[np.full(a_,s['level']),np.minimum(np.interp(np.arange(n-a_),[0,3],[s['level'],lv[min(a_+3,n-1)]]),1e9)[:4],lv[a_+4:]];lv=np.minimum.accumulate(lv)
+        st=5.0;q=lv/st;f=q-np.floor(q);lv=np.where((lv>3)&(np.arange(n)>=a_+2),np.maximum((np.floor(q)+np.clip((f-.62)/.10,0,1)*.93+f*.07)*st,.6),lv);lv=np.minimum(lv,s['level']);lv[0]=s['level'];lv=np.minimum.accumulate(lv)
     D=np.full((H,W),1e9);LV=np.zeros((H,W))
     for (a,b),l in zip(p,lv):
         d=np.hypot(yy-a,xx-b)*S;m=d<D;D[m]=d[m];LV[m]=l
-    k=np.clip((D-4)/9,0,1);k=k*k*(3-2*k);t=LV-.9*np.clip(1-D/4,0,1)+np.clip(D-3.4,0,20)*.35;m=D<13;h[:]=np.where(m&(h>LV-2),h*k+np.minimum(h,t)*(1-k),h);wat=np.maximum(wat,D<3.6);rivers.append([[*P(a,b),float(l)] for (a,b),l in zip(p[::2],lv[::2])])
+    k=np.clip((D-4)/9,0,1);k=k*k*(3-2*k);t=LV-.9*np.clip(1-D/4,0,1)+np.clip(D-3.4,0,20)*.35;m=D<13;h[:]=np.where(m&(h>LV-2),h*k+np.minimum(h,t)*(1-k),h);wat=np.maximum(wat,D<3.6);rivers.append([[*P(a,b),float(l)] for (a,b),l in zip(p,lv)])
 # ---- roads
 path=np.zeros((H,W));bridges=[];roads=[]
 def road(a,b):
