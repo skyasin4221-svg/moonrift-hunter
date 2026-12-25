@@ -2,7 +2,7 @@
 import numpy as np, base64, json
 from scipy.interpolate import PchipInterpolator as PC, CubicSpline as CS
 D=np.pi/180
-BONES='hips spine head armL foreL armR foreR wpn thighL shinL thighR shinR coatL coatR scarf1 scarf2 pony1 pony2'.split()
+BONES='hips spine head armL foreL armR foreR wpn thighL shinL thighR shinR coatL coatR scarf1 scarf2 pony1 pony2 footL footR'.split()
 B={n:i for i,n in enumerate(BONES)}
 CL,SK,HR,MT,LE=0,1,2,3,4                       # material ids: cloth, skin, hair, metal, leather
 P,N,C,G,MM,SI,SW,I=[],[],[],[],[],[],[],[];count=0
@@ -19,7 +19,7 @@ def add(v,tri,col,mat,w,glow=1,nrm=None,crease=True):
         for k in range(3):np.add.at(nrm,tri[:,k],fn)
         # weld coincident vertices so seams shade smoothly
         _,inv=np.unique(np.round(v,5),axis=0,return_inverse=True);inv=inv.ravel();acc=np.zeros((inv.max()+1,3));np.add.at(acc,inv,nrm);nrm=acc[inv]
-    nrm=nrm/np.maximum(np.linalg.norm(nrm,axis=1,keepdims=True),1e-9)
+    _l=np.linalg.norm(nrm,axis=1,keepdims=True);nrm=np.where(_l>1e-16,nrm/np.maximum(_l,1e-16),[0,1,0])
     c=np.tile(hexc(col),(n,1)) if isinstance(col,str) else np.asarray(col)
     if isinstance(w,str):w={w:np.ones(n)}
     W=np.zeros((n,len(BONES)))
@@ -39,9 +39,11 @@ class Prof:
         y,a=np.broadcast_arrays(np.asarray(y,float),np.asarray(a,float));yy=np.clip(y,s.y[0],s.y[-1]);w,f,b=(q(yy) for q in s.f);S,K=np.sin(a),np.cos(a);p=s.sq
         x=np.sign(S)*np.abs(S)**p*(w+off);z=np.where(K>=0,(f+off)*np.abs(K)**p,-(b+off)*np.abs(K)**p)
         cx=s.cx(y) if callable(s.cx) else s.cx;return np.stack([x+cx,y,z+s.cz],-1)
-def shell(fn,nv,nu,col,mat,w,th=.007,inner=None,**k):
+def shell(fn,nv,nu,col,mat,w,th=.007,inner=None,lip=0,**k):
     """fn(v,u,off)->points. Closed-edge cloth with real thickness."""
     v,u=np.meshgrid(np.linspace(0,1,nv),np.linspace(0,1,nu),indexing='ij');o=fn(v,u,0);i=fn(v,u,-th)
+    if lip:  # one layer of cloth with only a turned-in edge at the bottom
+        c=col(v,u) if callable(col) else col;grid(o,c,mat,w,**k);r=max(3,int(nv*lip));q=o[:r]+(i[:r]-o[:r])*np.minimum(np.arange(r)/1.5,1)[:,None,None];grid(q,inner or '#1a2a33',mat,w,flip=not k.get('flip',False));return o
     c=col(v,u) if callable(col) else col;ci=inner or (col if isinstance(col,str) else '#1a2a33')
     grid(o,c,mat,w,**k);grid(i,ci,mat,w,flip=not k.get('flip',False))
     for a,b,f in((o[:,0],i[:,0],1),(o[:,-1],i[:,-1],0),(o[0],i[0],0),(o[-1],i[-1],1)):
@@ -69,7 +71,7 @@ def ball(c,r,col,mat,w,n=14,m=10,glow=1):
     a,b=np.meshgrid(np.linspace(0,2*np.pi,n+1),np.linspace(0,np.pi,m+1));r=np.broadcast_to(r,3);g=np.stack([np.sin(b)*np.sin(a)*r[0]+c[0],-np.cos(b)*r[1]+c[1],np.sin(b)*np.cos(a)*r[2]+c[2]],-1);grid(g,col,mat,w,glow=glow)
 
 # ---------- palette
-COAT,COAT2,IV,GO,COR,DK,LEA='#1d4552','#122c37','#e9dcc4','#c79a4a','#d2482c','#20232f','#4b2f2b'
+COAT,COAT2,IV,GO,COR,DK,LEA='#1d4552','#122c37','#e9dcc4','#c79a4a','#a83a27','#20232f','#4b2f2b'
 _g=globals();SKIN=_g.get('SKIN','#dcab86');SEX=_g.get('SEX','m');FQ=_g.get('FQ',1.);HB=_g.get('HB','#3a2c28');HS=_g.get('HS','#1d1518');HT=_g.get('HT','#4c3a32')
 HY=1.54 # head joint height
 HSC={'m':.915,'f':.90,'o':.915}[SEX]   # the head is modelled a little large, then scaled about the neck joint
@@ -78,15 +80,16 @@ HSC={'m':.915,'f':.90,'o':.915}[SEX]   # the head is modelled a little large, th
 FEM,OLD=float(SEX=='f'),float(SEX=='o');MAL=1-FEM
 fx=lambda m,f:np.array(m)*(1-FEM)+np.array(f)*FEM
 yy=np.array([0,.006,.018,.036,.058,.082,.11,.14,.17,.2,.226,.244,.252])
-hw=PC(yy,fx([0,.024,.044,.0610,.0715,.0785,.0835,.0875,.0905,.0875,.071,.041,0],[0,.017,.034,.0525,.0665,.0765,.0830,.0875,.0900,.0870,.071,.041,0]))
+hw=PC(yy,fx([0,.028,.0445,.0570,.0655,.0730,.0785,.0835,.0885,.0870,.071,.041,0],[0,.0255,.0400,.0520,.0620,.0715,.0780,.0835,.0880,.0865,.071,.041,0]))
 hf=PC(yy,fx([.054,.071,.0780,.0785,.0795,.0800,.0805,.0850,.0855,.076,.055,.027,0],[.052,.067,.0745,.0765,.0785,.0800,.0805,.0850,.0865,.077,.055,.027,0]))
 hb=PC(yy,[.036,.016,-.008,-.030,-.056,-.079,-.097,-.106,-.104,-.092,-.068,-.034,0])
+SC0_=np.array([0,.134,-.012]);HLA=[0,18,34,50,60,68,76,84,92,104,120,145,180];HLE=[27,28.5,31,28,18,4,-12,-9,5,1,-18,-34,-38] if _g.get('SEX')=='o' or 'SHAVE' in _g or 'HIGH' in _g else [20,21,23,21,14,3,-12,-9,5,1,-18,-34,-38]
 ga=lambda x,m,s:np.exp(-((x-m)/s)**2)
 def headpt(y,a):
-    w,f,b=hw(y),hf(y),hb(y);S,K=np.sin(a),np.cos(a);mz=(f+b)/2*.35-.004;z=np.where(K>=0,mz+(f-mz)*np.abs(K)**.80,mz+(b-mz)*np.abs(K)**.95);x=np.sign(S)*np.abs(S)**.95*w;X=np.abs(x);d=0*x
+    y=np.asarray(y,float);yt=np.minimum(y,.17);k_=np.maximum(1-np.clip((y-.17)/.082,0,1)**2.3,0)**(1/2.3);w,f,b=hw(yt)*k_,hf(yt)*k_,hb(yt)*k_;S,K=np.sin(a),np.cos(a);mz=(f+b)/2*.35-.004;z=np.where(K>=0,mz+(f-mz)*np.abs(K)**.80,mz+(b-mz)*np.abs(K)**.95);x=np.sign(S)*np.abs(S)**.95*w;X=np.abs(x);d=0*x
     # nose: bridge, tip, wings
-    t=np.clip((.130-y)/.0405,0,1.35);nh=fx(.0235,.0195);br=np.where(y>.0895,.0035*ss(0,.12,t)+nh*t**1.25,0)
-    br=np.where(y<=.0895,(nh+.0035)*(1-ss(.0895,.0790,y)),br);br=br*(1-ss(.126,.142,y));sg=np.interp(y,[.08,.088,.10,.128],fx([.0090,.0088,.0068,.0062],[.0076,.0074,.0056,.0052]))
+    t=np.clip((.130-y)/.0405,0,1.35);nh=fx(.0190,.0155);br=np.where(y>.0895,.0035*ss(0,.12,t)+nh*np.minimum(t,1.02)**1.15,0)
+    br=np.where(y<=.0895,(nh+.0035)*(1-ss(.0893,.0775,y)),br);br=br*(1-ss(.126,.142,y));sg=np.interp(y,[.08,.088,.10,.128],fx([.0090,.0088,.0068,.0062],[.0076,.0074,.0056,.0052]))
     d+=br*np.exp(-(X/sg)**2.2)+fx(.0095,.0075)*ga(X,fx(.0115,.0098),.0042)*ga(y,.0862,.0050)-.0025*ga(X,.0165,.004)*ga(y,.085,.006)
     # eye sockets, lids over the eyeball, brow ridge
     d+=-fx(.0088,.0066)*ga(X,.0335,.0165)*ga(y,.1205,.0105)-.0030*ga(X,.0165,.005)*ga(y,.123,.008)+fx(.0055,.0052)*ga(X,.0335,.0118)*ga(y,.1185,.0078)
@@ -96,7 +99,7 @@ def headpt(y,a):
     d+=.0040*ga(X,0,.026)*ga(y,.0635,.015)+fx(.0030,.0040)*ga(X,.0045,.0115)*ga(y,.0667-.02*X,.0034)+fx(.0040,.0052)*ga(X,0,.0135)*ga(y,.0578+.04*X,.0040)-.0030*ga(X,0,.021)*ga(y,.0622,.0016)-.0012*ga(X,.0225,.004)*ga(y,.0615,.004)
     d+=-.0036*ga(X,0,.017)*ga(y,.0480,.0052)-.0010*ga(X,0,.0028)*ga(y,.0745,.005)+fx(.0052,.0030)*ga(X,0,fx(.017,.012))*ga(y,.0265,.0110)
     z=z+(K>0)*d*np.clip(K*3,0,1);return np.stack([x,y,z],-1)
-_n=int(70*FQ);_t=np.linspace(0,1,400);_den=1+2.6*ga(.252*_t,.078,.022)+1.8*ga(.252*_t,.121,.014);_c=np.r_[0,np.cumsum((_den[1:]+_den[:-1])/2)];yv=.252*np.interp(np.linspace(0,1,_n),_c/_c[-1],_t);yv=yv*(1-.0)+0;yv[-3:]=[.2475,.2508,.252];yv[:3]=[0,.0022,.0060]
+_n=int(70*FQ);_t=np.linspace(0,1,400);_den=1+2.6*ga(.252*_t,.078,.022)+1.8*ga(.252*_t,.121,.014)+1.1*ss(.19,.225,.252*_t);_c=np.r_[0,np.cumsum((_den[1:]+_den[:-1])/2)];yv=.252*np.interp(np.linspace(0,1,_n),_c/_c[-1],_t);yv=yv*(1-.0)+0;yv[-5:]=[.2445,.2482,.2504,.2516,.252];yv[:3]=[0,.0022,.0060]
 _m=int(41*FQ)*2+1;_u=np.linspace(-1,1,_m);av=np.pi*(np.sign(_u)*(.34*np.abs(_u)+.66*np.abs(_u)**2.4))
 v,a=np.meshgrid(yv,av,indexing='ij');H=headpt(v,a)
 el=(H-np.array([0,.125,-.01]))/np.array([.094,.128,.095])**2;el/=np.linalg.norm(el,axis=-1,keepdims=True)
@@ -107,16 +110,18 @@ nn=nn.reshape(H.shape);nn[:,0]=nn[:,-1]=nn[:,0]+nn[:,-1];nn/=np.maximum(np.linal
 _X,_Y=np.abs(H[...,0]),H[...,1];_F=(H[...,2]>0)*1.
 def mixc(c,h,k):return c+(hexc(h)-c)*k[...,None]
 fc=np.tile(hexc(SKIN),H.shape[:2]+(1,));DEEP_=lerpc(SKIN,'#a8452e',.42);DS='#%02x%02x%02x'%tuple(int(q) for q in DEEP_)
-fc=mixc(fc,DS,_F*np.clip(.42*ga(_X,.048,.017)*ga(_Y,.088,.014)+.5*ga(_X,0,.011)*ga(_Y,.090,.009)+.22*ga(_X,0,.02)*ga(_Y,.02,.012),0,1))
+fc=mixc(fc,DS,_F*np.clip(.30*ga(_X,.048,.017)*ga(_Y,.090,.014)+.5*ga(_X,0,.011)*ga(_Y,.090,.009)+.22*ga(_X,0,.02)*ga(_Y,.02,.012),0,1))
 fc=mixc(fc,'#ffe2b0',_F*.14*ga(_Y,.175,.022));fc=mixc(fc,'#5a5a5e',_F*fx(.20,0)*(1-OLD)*ss(.012,.03,_Y)*(1-ss(.045,.075,_Y+.0*_X)))
+if 1:
+    _q=H-SC0_;_az=np.degrees(np.arctan2(_q[...,0],_q[...,2]));_el=np.degrees(np.arcsin(np.clip(_q[...,1]/np.linalg.norm(_q,axis=-1),-1,1)));fc=mixc(fc,_g.get('SHAVE',_g.get('SCALP',HS)),(.55 if 'SHAVE' in _g else 1)*ss(-2,7,_el-np.interp(np.abs(_az),HLA,HLE)-4))
 fc=mixc(fc,DS,(1-_F)*.25+.25*(1-ss(0,.03,_Y)))
 grid(HG,fc,SK,'head',nrm=hn.reshape(-1,3))
 cols=np.where(np.cos(av)>.10)[0];rows=np.where((yv>.010)&(yv<.206))[0];FA=HG[rows[0]:rows[-1]+1,cols[0]:cols[-1]+1];FN=hn[rows[0]:rows[-1]+1,cols[0]:cols[-1]+1]
 # ears with a rim and a hollow
 for s in(-1,1):
-    e_=np.linspace(-.35,1.06,26)*np.pi;rim=np.stack([s*(.0895+.0075*np.sin(np.clip(e_/np.pi,0,1)*np.pi*.7)),HY+.112+.0255*np.sin(e_+.0)*np.where(np.sin(e_)>0,1.05,1.),-.010-.0165*np.cos(e_)*np.where(np.sin(e_)>0,1.,.7)],-1)
-    ball((s*.0895,HY+.111,-.010),(.0052,.0255,.0155),DS,SK,'head',12,10);tube(rim,.0036*np.interp(np.linspace(0,1,26),[0,.15,.9,1],[1.5,1,1,.3]),SKIN,SK,'head',7);ball((s*.0905,HY+.0875,-.0045),(.0046,.0085,.0070),lerpc(SKIN,DS,np.full((9,11),.35)),SK,'head',10,8)
-    if FEM:ball((s*.0925,HY+.0745,-.0045),(.0042,.0052,.0042),GO,MT,'head',8,6)
+    e_=np.linspace(-.42,.98,26)*np.pi;rim=np.stack([s*(.0815+.0075*np.sin(np.clip(e_/np.pi,0,1)*np.pi*.7)),HY+.112+.0255*np.sin(e_+.0)*np.where(np.sin(e_)>0,1.05,1.),-.010-.0165*np.cos(e_)*np.where(np.sin(e_)>0,1.,.7)],-1)
+    ball((s*.0815,HY+.111,-.010),(.0052,.0255,.0155),DS,SK,'head',12,10);tube(rim,.0036*np.interp(np.linspace(0,1,26),[0,.15,.9,1],[1.2,1,1,.5]),SKIN,SK,'head',7);ball((s*.0825,HY+.0875,-.0045),(.0046,.0085,.0070),lerpc(SKIN,DS,np.full((9,11),.35)),SK,'head',10,8)
+    if FEM:ball((s*.0845,HY+.0745,-.0045),(.0042,.0052,.0042),GO,MT,'head',8,6)
 nk=lambda m,f:float(fx(m,f))
 neck=Prof([(1.43,nk(.085,.066),.056,.070),(1.47,nk(.062,.048),nk(.046,.040),nk(.058,.050)),(1.50,nk(.0535,.0425),nk(.043,.038),nk(.052,.045)),(1.54,nk(.0515,.0410),nk(.043,.038),nk(.052,.045)),(1.60,nk(.053,.0425),nk(.040,.036),nk(.056,.048))],cz=-.014)
 yy_,aa_=np.meshgrid(np.linspace(1.43,1.60,14),np.linspace(-np.pi,np.pi,41),indexing='ij');_ad=ga(yy_,1.535,.012)*ga(aa_,0,.16)*.0042*MAL+(ga(np.abs(aa_)-(.25+(yy_-1.47)*13),0,.16))*.0032*(1+OLD);grid(neck.pt(yy_,aa_,_ad),lerpc(SKIN,DS,.18+.35*ss(1.53,1.57,yy_)),SK,lambda q:{'head':ss(1.47,1.55,q[:,1]),'spine':1-ss(1.47,1.55,q[:,1])})
@@ -141,9 +146,8 @@ def comb(a0,e0,a1,e1,w,lift=.012,l0=.002,l1=.010,th=.34,col=None,steps=12,n=7,ti
     d0,d1=sdir(a0,e0),sdir(a1,e1);s=np.linspace(0,1,steps);om=np.arccos(np.clip(d0@d1,-1,1));d=(np.sin((1-s)*om)[:,None]*d0+np.sin(s*om)[:,None]*d1)/np.sin(om)
     if bow:d=d+np.outer(np.sin(np.pi*s)*bow,[0,1,0]);d/=np.linalg.norm(d,axis=1,keepdims=True)
     p=onscalp(d,l0+(l1-l0)*s+lift*np.sin(np.pi*s**.75));r=w*np.interp(s,[0,.10,.35,.8,1],[.30,.70,1,.85,tip]);tube(p+[0,HY,0],r,None,HR,'head',n,flat=th,up=p-SC0,colf=hcol(col or(HS,HB,HB),j(1)))
-HLA=[0,18,34,50,60,68,76,84,92,104,120,145,180];HLE=[37,37.5,38,33,22,6,-10,-8,6,2,-18,-34,-38]
-hline=lambda az:np.interp(np.abs(az),HLA,HLE)
-def under(col=None,off=.0045,e_=0):
+hline=lambda az:np.interp(np.abs(az),HLA,HLE)+(2.6*np.sin(np.asarray(az)*.23+1)+1.7*np.sin(np.asarray(az)*.57+.4))*(1-ss(46,64,np.abs(az)))
+def under(col=None,off=.0080,e_=0):
     v,az=np.meshgrid(np.linspace(0,1,22),np.linspace(-180,180,73),indexing='ij');lim=hline(az)+e_;e2=lim+(90-lim)*v;grid(scalp(az,e2,off*ss(-.02,.10,v)-.0005+0*az)+[0,HY,0],col or HS,HR,'head')
 def comball(a1,e1,w=.0125,n=46,lift=.010,col=None,l1=.012,layers=2,seed=3,skip=None):
     global rng;rng=np.random.default_rng(seed)
@@ -164,12 +168,19 @@ def hair_hero():      # swept back to a high tail, loose forelocks, one silver l
     for pth,w,c in[([(14,42,.004),(26,47,.020),(44,36,.027),(56,14,.020),(58,-8,.012)],.0105,None),([(20,41,.004),(33,45,.019),(52,30,.024),(64,6,.016),(66,-18,.010)],.0095,None),([(9,42,.004),(15,49,.022),(28,42,.030),(37,24,.025),(40,8,.018)],.0080,SV),
         ([(-10,42,.004),(-24,48,.020),(-44,36,.026),(-57,12,.019),(-60,-12,.011)],.0110,None),([(-16,41,.004),(-36,44,.018),(-56,26,.022),(-67,0,.014),(-70,-22,.009)],.0095,None),([(-6,42,.004),(-13,49,.021),(-27,41,.028),(-37,22,.022),(-41,2,.015)],.0072,None),
         ([(72,8,.003),(74,-6,.008),(72,-22,.006)],.0060,None),([(-72,8,.003),(-74,-6,.008),(-72,-22,.006)],.0060,None),([(176,-30,.004),(170,-42,.012),(166,-56,.016)],.008,None),([(-172,-30,.004),(-168,-44,.012),(-172,-58,.018)],.008,None)]:lock(pth,w,col=c,steps=18)
+    # fringe swept to the hero's left
+    for a0,a1,e1,w in[(-34,-22,9,.0105),(-27,-9,14,.0100),(-20,-1,7,.0105),(-13,9,13,.0098),(-6,18,8,.0108),(1,27,14,.0098),(8,38,6,.0105),(-38,-40,8,.0095)]:lock([(a0,37,.003),(a0+(a1-a0)*.12,42,.017),(a0+(a1-a0)*.45,31,.0225),(a0+(a1-a0)*.8,e1+9,.0165),(a1,e1,.010)],w,steps=16,n=7)
 def hair_heroine():   # side parting, long hair tied low, framing locks, one silver lock
     under(e_=1);global rng;rng=np.random.default_rng(9);SV=('#6a6468','#b9b6ba','#dedcde')
     for i in range(23):     # from the parting down each side
         for s in(-1,1):
             k=(i+.5)/23;e0=39+k*46;a0=8+s*1.5 if e0<84 else 8+s*6;tgt=s*(118+j(6)+34*k)
             lock([(a0,e0,.003),(a0+s*(26+10*k),e0+4-10*(1-k),.016+.004*k),(s*(66+22*k),26+22*k,.022),(s*(94+18*k),2+16*k,.019),(tgt,-16+6*k,.016),(s*(172+j(4)),-25+j(5),.016)],.0135*(1+j(.2)),th=.34,tip=.5,steps=18)
+    for L in range(2):
+        for i in range(19):a=100+160*(i+.5*L)/18.5;comb(a if a<180 else a-360,72-L*30-12*abs(a-180)/80*L,180+j(8),-24+j(5),.0165*(1+j(.2)),.014+.003*L,.009,.014,col=(HS,HB,HB))
+    v,az_=np.meshgrid(np.linspace(0,1,14),np.linspace(88,272,33),indexing='ij');grid(scalp(az_,8+82*v,.0175*ss(0,.22,v)*np.clip(ss(88,112,az_)*ss(272,248,az_)+ss(.8,1,v),0,1))+[0,HY,0],HS,HR,'head')   # fills the crown behind the parting
+    # soft side fringe, falling away from the parting
+    for a1,e1,w in[(-6,13,.0085),(-17,8,.0100),(-28,5,.0105),(-39,1,.0105),(-50,-4,.0100),(22,14,.0082),(31,8,.0092),(42,3,.0098)]:lock([(7,56,.006),(7+(a1-7)*.20,47,.018),(7+(a1-7)*.55,31,.0245),(7+(a1-7)*.85,e1+9,.0205),(a1,e1,.014)],w,steps=16,n=7)
     T0=np.array([0,HY+.082,-.108]);tail(T0,.62,.021,.022,13,.028,.016,rad=.027)
     for s in(-1,1):
         lock([(8+s*2,41,.004),(8+s*24,47,.020),(s*46,34,.027),(s*62,8,.022),(s*66,-20,.016),(s*62,-46,.016),(s*56,-62,.022)],.0115,steps=22);lock([(8+s*2,43,.004),(8+s*34,44,.018),(s*60,26,.023),(s*72,0,.018),(s*74,-28,.014),(s*71,-52,.018)],.0100,steps=22)
@@ -262,17 +273,12 @@ for s,S in((1,'L'),(-1,'R')):
     for yb in(.955,.985):q=cuff.pt(yb,90*D,.003);q[0]=s*SX+s*(q[0]-s*SX);ball(q,(.0035,.0065,.0065),GO,MT,'fore'+S,8,6)
     glv='#2a2530';gl=Prof([(.878,.026,.030,.030),(.90,.026,.029,.029),(.94,.030,.032,.032)],cx=s*SX);v,a=np.meshgrid(np.linspace(.872,.94,8),np.linspace(-np.pi,np.pi,21),indexing='ij');grid(gl.pt(v,a),glv,LE,'fore'+S)
     X=lambda x,y,z:np.array([s*(SX+x),y,z])   # x: + is away from the body
-    if S=='R':
-        ball(X(.019,.862,0),(.0155,.034,.040),glv,LE,'foreR',16,12)
+    if 1:
+        ball(X(.019,.862,0),(.0155,.034,.040),glv,LE,'fore'+S,16,12)
         for i,z in enumerate((.029,.0105,-.0085,-.0265)):
-            r=[.0098,.0102,.0098,.0086][i];tube([X(.020,.842,z),X(.013,.826,z),X(-.006,.823,z),X(-.021,.835,z),X(-.022,.856,z),X(-.010,.866,z)],np.array([1,1.04,1.04,1,.95,.72])*r,glv,LE,'foreR',9,steps=14)
-            ball(X(.0225,.842,z),(.0085,.009,.0088),GO if i<3 else glv,MT,'foreR',8,6)
-        tube([X(.012,.888,.026),X(-.006,.884,.036),X(-.022,.872,.038),X(-.026,.852,.036)],np.array([1.1,1.05,1,.7])*.0112,glv,LE,'foreR',9,steps=11)
-    else:
-        ball(X(.004,.852,0),(.0155,.036,.036),glv,LE,'foreL',16,12)
-        for i,z in enumerate((.026,.009,-.008,-.0235)):
-            r=[.0092,.0096,.0092,.008][i];l=[.92,1,.95,.78][i];tube([X(.006,.832,z),X(.006,.832-.030*l,z*1.08),X(-.002,.832-.056*l,z*1.1),X(-.016,.832-.074*l,z*1.08)],np.array([1.05,1.02,.95,.7])*r,glv,LE,'foreL',9,steps=12);ball(X(.012,.829,z),(.0065,.008,.0085),GO if i<3 else glv,MT,'foreL',8,6)
-        tube([X(0,.878,.024),X(-.006,.858,.041),X(-.013,.834,.046),X(-.018,.818,.043)],np.array([1.1,1.1,1,.7])*.0105,glv,LE,'foreL',9,steps=11)
+            r=[.0098,.0102,.0098,.0086][i];tube([X(.020,.842,z),X(.013,.826,z),X(-.006,.823,z),X(-.021,.835,z),X(-.022,.856,z),X(-.010,.866,z)],np.array([1,1.04,1.04,1,.95,.72])*r,glv,LE,'fore'+S,9,steps=14)
+            ball(X(.0225,.842,z),(.0085,.009,.0088),GO if i<3 else glv,MT,'fore'+S,8,6)
+        tube([X(.012,.888,.026),X(-.006,.884,.036),X(-.022,.872,.038),X(-.026,.852,.036)],np.array([1.1,1.05,1,.7])*.0112,glv,LE,'fore'+S,9,steps=11)
 # layered shoulder guard on the left
 pw=lambda q:{'armL':np.full(len(q),.6),'spine':np.full(len(q),.4)}
 for k,(r,y,x,e0,c,th) in enumerate([((.086,.074,.088),1.402,.196,-16,GO,.005),((.083,.078,.086),1.424,.188,4,IV,.006),((.070,.072,.074),1.450,.172,20,'#2a6474',.006)]):
@@ -283,16 +289,22 @@ for k,(r,y,x,e0,c,th) in enumerate([((.086,.074,.088),1.402,.196,-16,GO,.005),((
 ball((.247,1.462,-.003),(.013,.017,.017),COR,MT,pw,12,8,glow=2)
 # ribbons behind the collar
 rw=lambda q:(lambda k:{'spine':ss(-.16,-.085,q[:,2])*.7,'scarf1':(1-ss(-.16,-.085,q[:,2])*.7)*k,'scarf2':(1-ss(-.16,-.085,q[:,2])*.7)*(1-k)})(ss(-.60,-.42,q[:,2]))
-KN=np.array([0,1.50,-.098]);ball(KN,(.030,.020,.016),COR,CL,'spine',14,8)
+KN=np.array([0,1.505,-.104]);ball(KN,(.030,.020,.016),COR,CL,'spine',14,8)
 for s in(-1,1):
     v,u=np.meshgrid(np.linspace(0,1,30),np.linspace(-1,1,9),indexing='ij');wd=.015+.036*v**.7;l=.98 if s>0 else .84;zz=-.105-l*v;g=np.stack([s*(.012+.075*v)+u*wd,1.498-.055*v+.012*np.sin(v*9+s)-.006*np.cos(u*3)+.012*u*s*v,zz-.03*np.abs(u)*(v>.97)],-1)
-    c=lerpc('#d83a22',COR,.5+.5*np.cos(u*5));c[(v>.90)&(v<.965)]=hexc(GO);grid(g,c,CL,rw,flip=False);grid(g-[0,.005,0],'#a3281a',CL,rw,flip=True)
+    c=lerpc('#d83a22',COR,.5+.5*np.cos(u*5));c[(v>.90)&(v<.965)]=hexc(GO);grid(g,c,CL,rw,flip=False);grid(g-[0,.010,0],'#a3281a',CL,rw,flip=True)
     a=np.linspace(0,1,12);loop=np.array([KN+[s*.012,0,0],KN+[s*.055,.022,-.010],KN+[s*.078,.004,-.012],KN+[s*.050,-.014,-.008],KN+[s*.012,-.002,0]]);tube(loop,[.010,.017,.019,.016,.008],COR,CL,'spine',8,flat=.45,up=[0,0,1],steps=18)
 
 # ---------- pack
 P,N,C,G,MM,SI,SW,I=(np.concatenate(x) for x in(P,N,C,G,MM,SI,SW,I))
-def hscale(p,wh):return p+(np.array([0,HY,-.008])-p)*((1-HSC)*wh)[:,None]
+def hscale(p,wh):
+    p=p+np.stack([0*wh,wh*.0065*ss(.080,.010,p[:,1]-HY),0*wh],-1)   # a slightly shorter lower face
+    return p+(np.array([0,HY,-.008])-p)*((1-HSC)*wh)[:,None]
 _h=((SI==B['head'])|(SI==B['pony1'])|(SI==B['pony2']));P=hscale(P,(SW*_h).sum(1))
+# ankles: what the shin carried below the ankle now belongs to the foot
+for _s in 'LR':
+    _k=ss(.125,.070,P[:,1])*(np.where(SI==B['shin'+_s],SW,0).sum(1)>.5);_o=_k>.01
+    if _o.any():SW[_o]*=(1-_k[_o])[:,None];_j=np.argmin(SW[_o],1);_r=np.where(_o)[0];SI[_r,_j]=B['foot'+_s];SW[_r,_j]=_k[_o]
 area=np.linalg.norm(np.cross(P[I[:,1]]-P[I[:,0]],P[I[:,2]]-P[I[:,0]]),axis=1);I=I[area>1e-9]
 def bake(P,N,I,wpn,nd=90,res=300):
     """share of the sky each vertex can see, from depth maps taken in many directions"""
@@ -308,12 +320,12 @@ def seg(c,a,b):a,b=hexc(a),hexc(b);t=np.clip((c-a)@(b-a)/max((b-a)@(b-a),1),0,1)
 dy=np.zeros(len(P),bool)
 for a_,b_ in _g.get('DYE',[]):dy|=seg(C,a_,b_)
 MM=MM+10*(dy&((MM==0)|(MM==4)))
-sk_=(MM==SK);lo_=np.where(sk_,.62,.40);ak=lo_+(1-lo_)*ao**.9;ak=np.where(G>1.2,1,ak);warm=np.stack([ak**.80,ak,ak**1.02],-1);warm[sk_]=np.stack([ak**.55,ak**1.05,ak**1.15],-1)[sk_];C=C*warm
+sk_=(MM==SK);lo_=np.where(sk_,.66,.56);ak=lo_+(1-lo_)*ao**.9;ak=np.where(G>1.2,1,ak);warm=np.stack([ak**.80,ak,ak**1.02],-1);warm[sk_]=np.stack([ak**.55,ak**1.05,ak**1.15],-1)[sk_];C=C*warm
 assert np.isfinite(P).all(),'bad vertex'
 b=lambda a:base64.b64encode(a.tobytes()).decode()
 lo,hi=P.min(0),P.max(0);sc=float(np.abs(P).max())
 q=np.round(SW*255).astype(int);q[:,0]+=255-q.sum(1)
 F=hscale(FA.reshape(-1,3),np.ones(FA.shape[0]*FA.shape[1]))-[0,HY,0]
-out=dict(scale=sc,pos=b(np.round(P/sc*32767).astype('<i2')),nrm=b(np.round(N*127).astype('i1')),col=b(np.clip(np.round(C),0,255).astype('u1')),glow=b(np.round(G*50).astype('u1')),mat=b(MM.astype('u1')),si=b(SI.astype('u1')),sw=b(q.astype('u1')),idx=b(I.astype('<u4')),fdim=list(FA.shape[:2]),fuv=b(np.round(FA.reshape(-1,3)[:,:2]*[1,1]*100000-[0,HY*100000]).astype('<i2')),fpos=b(np.round((F+FN.reshape(-1,3)*.0006)*200000).astype('<i2')),fnrm=b(np.round(FN.reshape(-1,3)*127).astype('i1')))
+out=dict(scale=sc,pos=b(np.round(P/sc*32767).astype('<i2')),nrm=b(np.round(N*127).astype('i1')),col=b(np.clip(np.round(C),0,255).astype('u1')),glow=b(np.round(G*50).astype('u1')),mat=b(MM.astype('u1')),si=b(SI.astype('u1')),sw=b(q.astype('u1')),idx=b(I.astype('<u4')),fdim=list(FA.shape[:2]),fuv=b(np.round(FA.reshape(-1,3)[:,:2]*[1,1]*100000-[0,HY*100000]).astype('<i2')),fpos=b(np.round((F+FN.reshape(-1,3)*.0006)*160000).astype('<i2')),fnrm=b(np.round(FN.reshape(-1,3)*127).astype('i1')))
 open('../www/hero-data.js','w').write('// The sculpted hero mesh, packed. Made by hero/sculpt.py.\nexport default '+json.dumps(out)+';\n')
 print('vertices',len(P),'triangles',len(I),'height',hi[1])

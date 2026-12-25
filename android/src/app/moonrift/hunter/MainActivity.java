@@ -9,7 +9,7 @@ import android.webkit.*;
 import java.io.IOException;
 import java.util.Collections;
 
-/** Shows the game full screen. All files ship inside the app, and it has no internet permission. */
+/** Shows the game full screen. All files ship inside the app; the internet is used only to link two players (PeerJS). */
 public class MainActivity extends Activity {
   private static final String HOST = "moonrift.local";
   private WebView web;
@@ -34,7 +34,9 @@ public class MainActivity extends Activity {
     web.setWebViewClient(new WebViewClient() {
       @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
         String path = r.getUrl().getPath();
-        if (!HOST.equals(r.getUrl().getHost()) || path == null) return missing();
+        String host = r.getUrl().getHost();
+        if (host != null && host.endsWith(".peerjs.com") && "https".equals(r.getUrl().getScheme())) return null;
+        if (!HOST.equals(host) || path == null) return missing();
         try {
           return new WebResourceResponse(mime(path), "utf-8", 200, "OK", Collections.<String, String>emptyMap(), getAssets().open("www" + path));
         } catch (IOException e) { return missing(); }

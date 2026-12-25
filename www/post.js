@@ -11,7 +11,7 @@ export function makePost(r){
     vec3 rt(vec3 v){vec3 a=v*(v+.0245786)-.000090537;vec3 b=v*(.983729*v+.432951)+.238081;return a/b;}
     void main(){vec3 c=texture2D(a,u).rgb*(1.-dark*.75)+texture2D(b,u).rgb*.5+texture2D(b2,u).rgb*.55;c*=ex;
     c=mat3(.59719,.076,.0284,.35458,.90834,.13383,.04823,.01566,.83777)*c;c=rt(c);c=clamp(mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602)*c,0.,1.);
-    float g=dot(c,vec3(.3,.6,.1));c=max(mix(vec3(g),c,1.14),0.);c=pow(c,vec3(1./2.2));vec2 p=u-.5;c*=1.-dot(p,p)*.55;gl_FragColor=vec4(c,1.);}`,{b:{value:null},b2:{value:null},ex:{value:1.3},dark:{value:0}});
+    float g=dot(c,vec3(.3,.6,.1));c=max(mix(vec3(g),c,1.16),0.);c=pow(c,vec3(1./2.2));vec2 p=u-.5;c*=1.-dot(p,p)*.30;gl_FragColor=vec4(c,1.);}`,{b:{value:null},b2:{value:null},ex:{value:1.5},dark:{value:0}});
   const rt=(w,h,s,depth)=>new T.WebGLRenderTarget(w,h,{type:T.HalfFloatType,samples:s,depthBuffer:depth});
   let A,B,C,D,E,W=1,H=1;
   const pass=(m,src,dst)=>{m.uniforms.a.value=src.texture;q.material=m;r.setRenderTarget(dst);r.render(sc,cam)};
