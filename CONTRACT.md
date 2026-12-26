@@ -35,3 +35,9 @@ save.bag = {itemId: count} is the general inventory for new items (owner: base.j
 - arms.js: 14 weapons, skills and XP (save.arms, save.skill). loot.js: X.drop bursts, breakables, mown grass (X.MOWN, U.cut). village.js: weather, named villagers, settings (save.sky, look, pad, ui).
 - hRen in cast-data.js is the player's own character design. heroFor() returns it unless save.classic is set. view.js is the title screen viewer; it sets X.view, which replaces the game loop's drawing while open.
 - The teacher is Master Toru. His id in missions and X.ren are still 'ren' in code.
+
+## Harbour, sound and screen (0.6)
+- harbour.js builds Saltwind Harbour from the player's concept picture. shape() edits the land before the terrain is drawn; build() adds the street, shops, quay, bridge, docks, stairs and temple. isle.js still runs the old village layout for its random numbers only.
+- audio.js plays recordings from audio/ (music through media elements, nature as looped buffers). A.setMood(0,1,2) picks calm, fight or boss. ears.js decides what nature you hear and owns save.vol. bundle.py puts the files in window.AUD.
+- hud.js is the screen design: round map, outline buttons, the prompt (X.promptOf). Extra buttons (.ex) show in a fight or after the three dots.
+- Modules finish loading before the title appears.

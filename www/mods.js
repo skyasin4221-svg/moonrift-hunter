@@ -9,4 +9,6 @@ import arms from './arms.js';
 import loot from './loot.js';
 import village from './village.js';
 import view from './view.js';
-export default [training,missions,base,fun,pets,coop,arms,loot,village,view];
+import ears from './ears.js';
+import hud from './hud.js';
+export default [training,missions,base,fun,pets,coop,arms,loot,village,view,ears,hud];

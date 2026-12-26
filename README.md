@@ -31,4 +31,4 @@ To play together, choose Play together. One player hosts and sends the six lette
 - `android/` is the Android app. It loads the same `www/` folder.
 
 ## Credits
-Terrain from NASA SRTM, courtesy of the U.S. Geological Survey, through Terrain Tiles on AWS. three.js (MIT). PeerJS (MIT). Zen Antique and Zen Kaku Gothic New (SIL Open Font License). Licences are in `licenses/`.
+Terrain from NASA SRTM, courtesy of the U.S. Geological Survey, through Terrain Tiles on AWS. three.js (MIT). PeerJS (MIT). Barlow and Cormorant Garamond (SIL Open Font License). Music by Kevin MacLeod and Rafael Krux from FreePD, nature recordings from Freesound (all CC0). Licences are in `licenses/`.

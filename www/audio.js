@@ -1,11 +1,15 @@
-// All sound is synthesised, so there are no audio files to license.
-let ac,out,noise,mus,step=0,next=0,mood=0;export let muted=false;
+// Sound: fights and menus are synthesised, music and nature are recordings in audio/ (all public domain, see licenses/audio.txt).
+// Three volumes (vol): m music, n nature, s effects. Nature runs under everything, so you can hear where you are.
+let ac,out,noise,mus,nat,mood=0;export let muted=false;export const vol={m:.7,n:.8,s:.8};
+const load=async n=>{const d=window.AUD&&window.AUD[n];if(d){const s=atob(d),u=new Uint8Array(s.length);for(let i=0;i<u.length;i++)u[i]=s.charCodeAt(i);return u.buffer}const r=await fetch('audio/'+n+'.mp3');if(!r.ok)throw Error(n);return r.arrayBuffer()};
 export function init(){if(ac){ac.resume();return}try{ac=new (window.AudioContext||window.webkitAudioContext)()}catch(e){return}
-  out=ac.createDynamicsCompressor();const m=ac.createGain();m.gain.value=muted?0:.7;out.connect(m);m.connect(ac.destination);out.master=m;mus=ac.createGain();mus.gain.value=.32;mus.connect(out);
-  noise=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;next=ac.currentTime+.1;setInterval(tick,60)}
-export function mute(v){muted=v;if(out)out.master.gain.value=v?0:.7}
+  const m=ac.createGain(),lim=ac.createDynamicsCompressor();m.gain.value=muted?0:.9;lim.threshold.value=-8;lim.ratio.value=6;lim.connect(m);m.connect(ac.destination);
+  out=ac.createGain();mus=ac.createGain();nat=ac.createGain();for(const g of[out,mus,nat])g.connect(lim);out.master=m;setVol();
+  noise=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;setInterval(tick,250);startNat()}
+export function mute(v){muted=v;if(out)out.master.gain.value=v?0:.9}
 export function sleep(v){if(ac)v?ac.suspend():ac.resume()}
 export function setMood(v){mood=v}
+export function setVol(v){Object.assign(vol,v||{});if(ac){const t=ac.currentTime;mus.gain.setTargetAtTime(vol.m*.75,t,.2);nat.gain.setTargetAtTime(vol.n*1.1,t,.2);out.gain.setTargetAtTime(vol.s*.85,t,.05)}}
 function tone(f,f2,t,len,type,vol,dst=out){const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+len);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+len);o.connect(g);g.connect(dst);o.start(t);o.stop(t+len)}
 function hiss(f,f2,t,len,vol,q=1,dst=out){const s=ac.createBufferSource(),b=ac.createBiquadFilter(),g=ac.createGain();s.buffer=noise;s.loop=true;b.type='bandpass';b.Q.value=q;b.frequency.setValueAtTime(f,t);b.frequency.exponentialRampToValueAtTime(f2,t+len);g.gain.setValueAtTime(.001,t);g.gain.linearRampToValueAtTime(vol,t+len*.2);g.gain.exponentialRampToValueAtTime(.001,t+len);s.connect(b);b.connect(g);g.connect(dst);s.start(t,Math.random()*.5);s.stop(t+len)}
 const S={
@@ -31,11 +35,20 @@ const S={
   ui:t=>tone(660,880,t,.1,'triangle',.15),
   roar:t=>{tone(90,45,t,1.1,'sawtooth',.4);hiss(300,120,t,1.1,.5,.8)}};
 export function sfx(n){if(ac&&ac.state=='running'&&!muted)S[n](ac.currentTime)}
-const N=[146.8,155.6,196,220,261.6,293.7,311.1,392,440],_=-1;
-const L=[[5,_,_,3,4,_,3,_,2,_,3,_,0,_,_,_],[5,_,6,_,7,_,6,5,4,_,3,_,4,_,_,_],[8,_,_,7,6,_,5,_,6,_,4,_,3,_,_,_],[2,_,3,_,5,_,4,3,2,_,0,_,0,_,_,_]],B=[73.4,58.3,65.4,55];
-function tick(){if(!ac||ac.state!='running')return;const d=60/(mood==2?132:mood?112:58)/4;if(next<ac.currentTime-.5)next=ac.currentTime;
-  while(next<ac.currentTime+.2){const s=step%16,bar=(step>>4)%4,n=L[bar][s];
-    if(n>=0&&(mood||s%4==0)){tone(N[n]*2,0,next,.5,'triangle',.2,mus);tone(N[n]*4.01,0,next,.12,'sine',.08,mus)}
-    if(s==0){tone(B[bar]*2,B[bar]*2.003,next,d*16,'triangle',.22,mus);tone(B[bar]*3,B[bar]*3.003,next,d*16,'sine',.12,mus)}
-    if(mood){if(s%8==0||s==6||(mood==2&&s%4==2))tone(120,42,next,.22,'sine',.75,mus);if(s%8==4)hiss(1800,900,next,.12,.4,.7,mus);if(s%2==0)hiss(7000,8000,next,.04,.12,1,mus);if(s%4==2)tone(B[bar],B[bar]*1.001,next,.18,'sawtooth',.2,mus)}
-    next+=d;step++}}
+// ---------- nature: one seamless loop each, always running, turned up and down by env()
+const LOOP={waves:40,stream:28,wind:36,birds:32,crickets:28,rain:28,storm:56},NG={};let want={};
+async function startNat(){for(const n in LOOP)try{const b=await ac.decodeAudioData(await load(n)),s=ac.createBufferSource(),g=ac.createGain(),p=ac.createStereoPanner();s.buffer=b;s.loop=true;s.loopStart=.3;s.loopEnd=.3+LOOP[n];g.gain.value=0;s.connect(g);g.connect(p);p.connect(nat);s.start(0,.3+Math.random()*8);NG[n]={g,p,s};env(want)}catch(e){console.warn('sound',n,e.message)}}
+export function env(w){want=w;if(!ac)return;const t=ac.currentTime;for(const n in NG){const q=w[n]||0,k=Array.isArray(q)?q:[q,0];NG[n].g.gain.setTargetAtTime(k[0],t,.8);NG[n].p.pan.setTargetAtTime(k[1],t,.25)}}
+// ---------- music: soft pieces with quiet gaps between them; a fight fades its own piece in at once and lets go slowly
+const TR={calm1:1.15,calm2:.95,night:1,fight:.8,boss:.95},ply={};let cur=null,gap=6,last='',night=false,hush=0;
+export const setNight=v=>{night=v},playing=()=>cur;
+function track(n){if(ply[n])return ply[n];const o=ply[n]={g:ac.createGain(),el:new Audio()};o.g.gain.value=0;o.g.connect(mus);ac.createMediaElementSource(o.el).connect(o.g);o.el.loop=n=='fight'||n=='boss';o.el.onended=()=>{if(cur==n){cur=null;gap=22+Math.random()*20}};load(n).then(b=>{o.el.src=URL.createObjectURL(new Blob([b],{type:'audio/mpeg'}));o.ok=true;if(cur==n)go(n)}).catch(e=>console.warn('music',n,e.message));return o}
+function go(n){const o=track(n);if(!o.ok)return;const p=o.el.play();p&&p.catch&&p.catch(()=>{});o.g.gain.setTargetAtTime(TR[n],ac.currentTime,n=='fight'||n=='boss'?.35:2.2)}
+function stop(n,s){const o=ply[n];if(!o)return;o.g.gain.setTargetAtTime(0,ac.currentTime,s);clearTimeout(o.x);o.x=setTimeout(()=>{if(cur!=n){o.el.pause();if(n=='fight'||n=='boss')o.el.currentTime=0}},s*5000)}
+function swap(n){if(cur==n)return;if(cur)stop(cur,n=='fight'||n=='boss'?.4:1.3);cur=n;if(n){clearTimeout(ply[n]&&ply[n].x);go(n)}}
+function tick(){if(!ac||ac.state!='running')return;if(mood==2){hush=3;swap('boss')}else if(mood==1){hush=5;swap('fight')}else if(cur=='fight'||cur=='boss'){if((hush-=.25)<=0){swap(null);gap=8}}else if(!cur&&(gap-=.25)<=0){const n=night?'night':last=='calm1'?'calm2':'calm1';last=n;track(n);swap(n)}}
+if(typeof document!='undefined')document.addEventListener('visibilitychange',()=>{for(const n in ply){const e=ply[n].el;if(document.hidden){ply[n].was=!e.paused;e.pause()}else if(ply[n].was&&cur==n)e.play().catch(()=>{})}});
+// ---------- footsteps, the smith's anvil and a gull
+export function foot(k,run){if(!ac||ac.state!='running'||muted)return;const t=ac.currentTime,v=(run?.17:.10)*(.8+Math.random()*.4),r=.9+Math.random()*.2;if(k=='stone'){hiss(1500*r,600,t,.05,v*1.2,1.2);tone(150*r,70,t,.05,'triangle',v*.9)}else if(k=='wood'){tone(190*r,95,t,.08,'triangle',v*2.2);hiss(700*r,300,t,.05,v*.8,1.5)}else if(k=='water'){hiss(900*r,2600,t,.2,v*1.7,.8);hiss(400*r,900,t+.05,.18,v,.8)}else if(k=='sand')hiss(2600*r,1200,t,.13,v*.9,.5);else hiss(3400*r,1500,t,.10,v*.8,.6)}
+export function anvil(v){if(!ac||ac.state!='running'||muted)return;const t=ac.currentTime;for(const[f,g,l]of[[1870,.10,.9],[2790,.07,.6],[4310,.04,.35]])tone(f,f*.998,t,l,'sine',g*v);hiss(4200,2000,t,.03,.2*v,1)}
+export function gull(v){if(!ac||ac.state!='running'||muted)return;let t=ac.currentTime;for(let i=0;i<2+Math.random()*3;i++){tone(1150,1650,t,.12,'triangle',.05*v,nat);tone(1650,900,t+.12,.22,'triangle',.05*v,nat);t+=.42+Math.random()*.1}}

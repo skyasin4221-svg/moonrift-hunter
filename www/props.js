@@ -3,7 +3,7 @@ import * as T from './three.module.min.js';
 import {merge} from './kit.js';
 const rnd=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.random()*a.length|0];
 const OUT='\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n';
-const K={wood:0,stone:1,tile:2,cloth:3,glow:4,thatch:5,gravel:6};
+const K={wood:0,stone:1,tile:2,cloth:3,glow:4,thatch:5,gravel:6,flag:1.4};
 
 // seeded so every player sees the same painted patterns
 const seeded=q=>()=>(q=(q*16807)%2147483647)/2147483647;
@@ -45,7 +45,7 @@ export function surf(local=false){
       vec3 an=abs(vN);vec2 q=an.y>.6?vW.xz:(an.x>an.z?vW.zy:vW.xy);gH=0.;gWet=0.;
       if(vK<.5){vec2 g=${local?'vG.xy':'vG.y>.5?vec2(vW.y,vW.x+vW.z):vG.x>.5?vec2(vW.x,vW.z+vW.y):vec2(vW.z,vW.x+vW.y)'};
         float a=texture2D(nt,vec2(g.x*.035+vG.z,g.y*.75)).r,b=texture2D(nt,vec2(g.x*.012,g.y*2.3+vG.z)).g;gH=a*.65+b*.35;diffuseColor.rgb*=mix(.50,1.42,smoothstep(.28,.7,gH))*(.86+.3*fract(vG.z*7.));diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.22,1.06,.80),max(vN.y,0.)*.8);}
-      else if(vK<1.5){vec4 e=texture2D(ct,q*.19);float a=texture2D(nt,q*.11).r,b=texture2D(nt,q*.55).g;gH=a*.5+b*.5;diffuseColor.rgb*=mix(.62,1.40,b*.5+e.r*.35+a*.15)*mix(.55,1.,smoothstep(.0,.08,e.g));diffuseColor.rgb*=mix(vec3(.80,.80,.92),vec3(1.16,1.06,.90),smoothstep(-.2,.8,vN.y));float mo=smoothstep(.50,.60,a+vN.y*.14-.07);diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.10,.19,.012),vec3(.30,.38,.03),b),mo*step(.15,vN.y)*.8);}
+      else if(vK<1.5){vec4 e=texture2D(ct,q*.19);float a=texture2D(nt,q*.11).r,b=texture2D(nt,q*.55).g;gH=a*.5+b*.5;diffuseColor.rgb*=mix(.62,1.40,b*.5+e.r*.35+a*.15)*mix(.55,1.,smoothstep(.0,.08,e.g));diffuseColor.rgb*=mix(vec3(.80,.80,.92),vec3(1.16,1.06,.90),smoothstep(-.2,.8,vN.y));float mo=smoothstep(.50,.60,a+vN.y*.14-.07)*(vK>1.2?.16*smoothstep(.55,.75,b):1.);diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.10,.19,.012),vec3(.30,.38,.03),b),mo*step(.15,vN.y)*.8);}
       else if(vK<2.5){float a=texture2D(nt,q*.3).r;gH=a*.4;diffuseColor.rgb*=mix(.7,1.45,a);}
       else if(vK<3.5){diffuseColor.rgb*=.85+.3*texture2D(nt,q*1.3).g;}
       else if(vK>4.5&&vK<5.5){vec2 g=${local?'vG.xy':'vG.x>.5?vec2(vW.x,vW.y):vec2(vW.x+vW.z,vW.y)'};float a=texture2D(nt,vec2(g.x*1.3+vG.z,g.y*.12)).r,b=texture2D(nt,vec2(g.x*.12,g.y*.6)).g;gH=a;diffuseColor.rgb*=mix(.45,1.5,smoothstep(.28,.72,a*.65+b*.35));}

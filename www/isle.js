@@ -3,6 +3,7 @@ import * as T from './three.module.min.js';
 import I from './island-data.js';
 import {merge,M,cyl,toon,ink} from './kit.js';
 import {surf,build,roofGeo,lantern,NT,CT,PAINT,time,floraGeos,rockGeo,thatchGeo,boatGeo} from './props.js';
+import * as HB from './harbour.js';
 const W=I.w,H=I.h,S=I.s,X0=(W-1)/2*S,Z0=(H-1)/2*S,OUT='\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n';
 // the layout uses one seeded stream, so the island is the same for every player and every quality setting
 let seed=7;const rnd=(a=0,b=1)=>{seed=(seed*16807)%2147483647;return a+(seed/2147483647)*(b-a)},pick=a=>a[rnd(0,a.length)|0],box=(a,b,c)=>new T.BoxGeometry(a,b,c),hyp=Math.hypot;
@@ -13,6 +14,8 @@ const samp=(a,x,z)=>{const u=Math.min(W-1.001,Math.max(0,(x+X0)/S)),v=Math.min(H
 // arched bridges: a deck you can walk on above the terrain
 const deck=(x,z)=>{for(const b of decks){const dx=x-b.x,dz=z-b.z,t=dx*b.ux+dz*b.uz;if(t<0||t>b.L)continue;if(Math.abs(dx*b.uz-dz*b.ux)<=b.w)return b.y+(b.y1-b.y)*t/b.L+b.arch*4*(t/b.L)*(1-t/b.L)}return-1e9};
 export const ground=(x,z)=>Math.max(samp(hgt,x,z),deck(x,z)),forestAt=(x,z)=>samp(forest,x,z),pathAt=(x,z)=>samp(path,x,z);
+// what is underfoot, for the sound of a step
+export const surfAt=(x,z)=>{for(const b of decks){const dx=x-b.x,dz=z-b.z,t=dx*b.ux+dz*b.uz;if(t>=0&&t<=b.L&&Math.abs(dx*b.uz-dz*b.ux)<=b.w)return b.st?'stone':'wood'}return HB.inStreet(x,z)?'stone':samp(hgt,x,z)<1.7?'sand':samp(path,x,z)>.4?'stone':'grass'};
 export const slope=(x,z)=>{for(const b of decks){const dx=x-b.x,dz=z-b.z,t=dx*b.ux+dz*b.uz;if(t<0||t>b.L||Math.abs(dx*b.uz-dz*b.ux)>b.w)continue;const k=(b.y1-b.y)/b.L+b.arch*4*(1-2*t/b.L)/b.L;return[k*b.ux,k*b.uz]}return[(samp(hgt,x+1,z)-samp(hgt,x-1,z))/2,(samp(hgt,x,z+1)-samp(hgt,x,z-1))/2]};
 export function waterAt(x,z){let l=0;for(const s of sites)if(s.kind=='lake'&&hyp(x-s.x,z-s.z)<s.R*1.35)l=s.level;for(const p of ponds)if(hyp(x-p.x,z-p.z)<p.r)l=p.y;if(!l&&samp(wat,x,z)>.3)l=samp(lvl,x,z);return l}
 
@@ -39,6 +42,7 @@ export async function makeIsle(scene,q,hi=false){
   if(hi)for(const s of SKY)if(!s.st){s.dir=[-.70,.40,.56];s.sun=C('#ffdfa6');s.si=3.9;s.ai=1.62;s.hz=C('#f0e6cf');s.fog=C('#bcd2d4')}
   seed=7;const [a,b,c]=await Promise.all([png(I.hp),png(I.cp),png(I.dp)]);
   for(let i=0;i<W*H;i++){hgt[i]=(a[i*4]*256+a[i*4+1])/65535*110-20;path[i]=a[i*4+2]/255;forest[i]=b[i*4]/255;field[i]=b[i*4+1]/255;rock[i]=b[i*4+2]/255;wat[i]=c[i*4]/255;site[i]=c[i*4+1]/255}
+  HB.shape({hgt,path,forest,X0,Z0,S,W,H,rivers,lvl});
   const cells=(x,z,r,f)=>{for(let j=Math.max(0,Math.floor((z-r+Z0)/S));j<=Math.min(H-1,Math.ceil((z+r+Z0)/S));j++)for(let i=Math.max(0,Math.floor((x-r+X0)/S));i<=Math.min(W-1,Math.ceil((x+r+X0)/S));i++){const d=hyp(i*S-X0-x,j*S-Z0-z);if(d<=r)f(j*W+i,d)}};
   for(const s of sites)if(s.kind=='lake')cells(s.x,s.z,s.R*1.5,k=>{lvl[k]=s.level});
   // each river leaves its lake level with it, then drops over the rim
@@ -173,7 +177,7 @@ vT=fx.y;vec3 lf=mix(ic*ic*vec3(.34,.46,.60)+ic*vec3(.02,.05,.06)+ic*min(ic.r,min
     rock0:kind(RG[0],230,{rock:1,cast:1}),rock1:kind(RG[1],230,{rock:1,cast:1}),rock2:kind(RG[2],230,{rock:1,cast:1}),pebble:kind(RG[3],55,{rock:1}),stack:kind(RG[4],900,{rock:1}),
     bush:kind(FL.bush,75,{cast:1,shR:16}),azalea:kind(FL.azalea,85,{cast:1,shR:16}),fern:kind(FL.fern,38),daisy:kind(FL.daisy,58),spike:kind(FL.spike,58),tuft:kind(FL.tuft,48),pampas:kind(FL.pampas,80),reed:kind(FL.reed,70),lily:kind(FL.lily,70)};
   const tc=new T.Color(),add=(k,x,y,z,ry,s,col='#fff',rx=0,rz=0,sy=1)=>{tc.set(col);const v=k.rock?1:.90+.2*((x*7.31+z*3.17)%1+1)%1;K[k.n].it.push([x,y,z,ry,s,tc.r*v,tc.g*v,tc.b*v,rx,rz,sy])};for(const n in K)K[n].n=n;
-  const trees=[],grid=new Map(),key=(x,z)=>((x+X0)/8|0)+','+((z+Z0)/8|0),addC=(x,z,r,tall=9,top)=>{const k=key(x,z);if(!grid.has(k))grid.set(k,[]);grid.get(k).push([x,z,r,tall,top])};
+  let quiet=false;const trees=[],grid=new Map(),key=(x,z)=>((x+X0)/8|0)+','+((z+Z0)/8|0),addC=(x,z,r,tall=9,top)=>{if(quiet)return;const k=key(x,z);if(!grid.has(k))grid.set(k,[]);grid.get(k).push([x,z,r,tall,top])};
   // kept clear: paths, arenas, the dojo yard, the archery lane and the axe spot at the festival
   const lane=(s,x,z)=>{const u=x-s.x,v=z-s.z;return s.kind=='festival'&&((u>-3&&u<25&&Math.abs(v)<4.6)||(Math.abs(u+12)<4.6&&Math.abs(v)<5.6))};
   const open=(x,z,r=0)=>{if(pathAt(x,z)>.22||samp(wat,x,z)>.25)return false;for(const s of sites){const d=hyp(x-s.x,z-s.z);if(d>40)continue;if((s.kind=='boss'||s.kind=='secret')&&d<s.r-1.5+r)return false;if(s.kind=='dojo'&&d<7.4+r)return false;if(s.kind=='camp'&&d<6)return false;if(lane(s,x,z))return false}for(const p of ponds)if(hyp(x-p.x,z-p.z)<p.r+r)return false;return true};
@@ -215,12 +219,15 @@ vT=fx.y;vec3 lf=mix(ic*ic*vec3(.34,.46,.60)+ic*vec3(.02,.05,.06)+ic*min(ic.r,min
   const jobs=[],npcs=[],spots=[];
   // road bridges
   for(const b of I.bridges){const L=[];bridge(L,b[0],b[1],b[2]+.06,b[3],b[4],b[5]+.06,1.75,1.25,'#c23a28',1);const x=(b[0]+b[3])/2,z=(b[1]+b[4])/2;jobs.push([L,x,z,12])}
-  for(const s of sites){const L=[],y=s.y,gy=(x,z)=>samp(hgt,x,z);
+  for(const s of sites){let L=[];const y=s.y,gy=(x,z)=>samp(hgt,x,z);
+    // the first village is Saltwind Harbour: run the usual layout for its random numbers only, then build the harbour instead
+    const cove=s.name=='Saltwind Cove',nb=boxes.length,nn=npcs.length,nl=lampPos.length,ne=eyes.length;if(cove)quiet=true;
     if(s.kind=='village'){const n=8,ph=rnd(0,6);for(let i=0;i<n;i++){const a=ph+i/n*6.283,r=s.r*rnd(.70,.80),x=s.x+Math.cos(a)*r,z=s.z+Math.sin(a)*r;if(pathAt(x,z)>.35&&i>2){continue}const ry=Math.atan2(s.x-x,s.z-z),shop=i==0?'#2c4a7a':i==1?'#a5342a':null;house(L,x,gy(x,z),z,ry,shop?7:rnd(5,6.4),shop?4.6:rnd(4,4.8),shop?2.9:2.6,shop,!shop&&rnd()<.7);
         const f=(shop?4.6:4.6)/2+(shop?1.75:1.8),px=x+Math.sin(ry)*f,pz=z+Math.cos(ry)*f;if(shop)npcs.push({type:i?'merchant':'smith',x:px-Math.sin(ry)*1.05*0,z:pz,yaw:ry,s});else if(npcs.filter(q=>q.s==s).length<5)npcs.push({type:'folk',x:px,z:pz,yaw:ry,s,look:pick(['farmer','woman'])})}
       const wx=s.x+3,wz=s.z-2,a=local(L,wx,gy(wx,wz),wz,.4);a('stone',new T.TorusGeometry(.8,.24,8,18),'#a8a294',[0,.3,0],[1.57,0,0]);a('stone',cyl(.9,.95,.5,16),'#7a7672',[0,.05,0]);for(const k of[-1,1])a('wood',cyl(.06,.07,2.1,6),WD,[k*.85,1.05,0]);for(const k of[-1,1])a('wood',box(2.2,.08,.95),'#7a5a34',[0,2.2,k*.36],[k*.6,0,0]);addC(wx,wz,1.1);
       for(let i=0;i<5;i++){const a=rnd(0,6.28),x=s.x+Math.cos(a)*9,z=s.z+Math.sin(a)*9;if(pathAt(x,z)<.2)toro(L,x,gy(x,z),z)}for(let i=0;i<4;i++)banner(L,s.x+rnd(-15,15),s.z+rnd(-15,15),pick(['#2c4a7a','#b23a28','#e8dcc4']));
-      for(let i=0;i<9;i++){const x=s.x+rnd(-16,16),z=s.z+rnd(-16,16);if(pathAt(x,z)>.15)continue;const a=local(L,x,gy(x,z),z,rnd(0,6));pick([()=>{a('wood',cyl(.34,.34,.8,12),'#8a5a38',[0,.4,0]);for(const q of[.12,.68])a('tile',new T.TorusGeometry(.35,.03,5,16),'#4a4a52',[0,q,0],[1.57,0,0])},()=>{a('wood',box(.8,.6,.6),'#9a6a44',[0,.3,0]);a('wood',box(.5,.42,.5),'#8a5a38',[.1,.8,0],[0,.5,0])},()=>{for(let k=0;k<3;k++)a('cloth',cyl(.2,.24,.9,8),'#d9b878',[k*.42-.4,.24,0],[1.57,0,.1])}])();addC(x,z,.5)}}
+      for(let i=0;i<9;i++){const x=s.x+rnd(-16,16),z=s.z+rnd(-16,16);if(pathAt(x,z)>.15)continue;const a=local(L,x,gy(x,z),z,rnd(0,6));pick([()=>{a('wood',cyl(.34,.34,.8,12),'#8a5a38',[0,.4,0]);for(const q of[.12,.68])a('tile',new T.TorusGeometry(.35,.03,5,16),'#4a4a52',[0,q,0],[1.57,0,0])},()=>{a('wood',box(.8,.6,.6),'#9a6a44',[0,.3,0]);a('wood',box(.5,.42,.5),'#8a5a38',[.1,.8,0],[0,.5,0])},()=>{for(let k=0;k<3;k++)a('cloth',cyl(.2,.24,.9,8),'#d9b878',[k*.42-.4,.24,0],[1.57,0,.1])}])();addC(x,z,.5)}
+      if(cove){quiet=false;L=[];boxes.length=nb;npcs.length=nn;lampPos.length=nl;eyes.length=ne;HB.build({L,jobs,local,addC,boxes,eyes,npcs,lampPos,decks,gy,bridge,add,K,s,boatGeo,rockG,plantT,scene,surf})}}
     if(s.kind=='boss'||s.kind=='secret'){const n=s.n>9?9:14,dark=s.kind=='secret';for(let i=0;i<n;i++){const a=i/n*6.283+.2,x=s.x+Math.cos(a)*(s.r-1),z=s.z+Math.sin(a)*(s.r-1);if(pathAt(x,z)>.2)continue;if(i%3==0)toro(L,x,gy(x,z),z);else if(i%3==1){L.push(['stone',rockG(rnd(.8,1.7)),pick(['#8b8794','#77748a']),M([x,gy(x,z)+.2,z],[0,rnd(0,6),0])]);addC(x,z,1.3)}else banner(L,x,z,dark?'#2a1c38':'#7c1a14',4.4)}
       const a=Math.atan2(-s.x*0+0,1),gx=s.x,gz=s.z-s.r+.5;torii(L,gx,gy(gx,gz),gz,0,1.35);const pv=[];for(const [r0,r1,k] of [[0,1.3,1],[1.45,2.6,10],[2.75,3.9,16]])for(let i=0;i<k;i++){const p=new T.Shape(),A=i/k*6.283,B=(i+1)/k*6.283-.03;if(k==1)p.absarc(0,0,r1,0,6.283);else{p.absarc(0,0,r1,A,B);p.absarc(0,0,r0,B,A,true)}L.push(['stone',new T.ExtrudeGeometry(p,{depth:.12,bevelEnabled:false,curveSegments:k==1?24:4}).rotateX(-1.5708),pick(['#8e8a88','#7d7a78','#99948e']),M([s.x,y-.06,s.z])])}}
     if(s.kind=='camp'){for(let i=0;i<3;i++){const a=i*2.1+.5,x=s.x+Math.cos(a)*8.5,z=s.z+Math.sin(a)*8.5,l=local(L,x,gy(x,z),z,Math.atan2(s.x-x,s.z-z));for(const k of[-1,1])l('cloth',box(3,.06,2.5),pick(['#8a7a5c','#7c4a38']),[0,.95,k*.82],[k*.95,0,0]);l('wood',cyl(.05,.05,3.2,6),WD,[0,1.92,0],[0,0,1.57]);addC(x,z,1.7);eyes.push([x,z,2,gy(x,z)+2.1])}for(let i=0;i<16;i++){const a=i/16*6.283,x=s.x+Math.cos(a)*(s.r-.4),z=s.z+Math.sin(a)*(s.r-.4);if(pathAt(x,z)>.15||i%5==0)continue;const l=local(L,x,gy(x,z),z,-a+1.57);for(let k=-2;k<3;k++)l('wood',cyl(.09,.12,2.1,6),'#6a4630',[k*.36,.85,0],[rnd(-.12,.12),0,0]);l('wood',box(1.9,.1,.1),WD,[0,1.1,.1],[0,0,0],1,'x');addC(x,z,1.0)}for(let i=0;i<4;i++)banner(L,s.x+rnd(-9,9),s.z+rnd(-9,9),'#2a1c20');const l=local(L,s.x,gy(s.x,s.z),s.z,0);for(let i=0;i<5;i++)l('wood',cyl(.07,.08,1.1,6),'#3a2418',[0,.2,0],[1.2,i*1.25,0]);l('glow',new T.ConeGeometry(.32,.9,7),'#ff7a2c',[0,.6,0],[0,0,0],2.4);lampPos.push(new T.Vector3(s.x,gy(s.x,s.z)+1.2,s.z));const cx=s.x+3,cz=s.z+3;spots.push({kind:'chest',x:cx,z:cz,s});const h=local(L,cx,gy(cx,cz),cz,.6);h('wood',box(1.1,.55,.7),'#7a4632',[0,.28,0],[0,0,0],1,'x');h('cloth',cyl(.35,.35,1.1,10),'#8a2c22',[0,.55,0],[0,0,1.57]);h('stone',box(.16,.22,.06),'#d9a848',[0,.5,.36]);addC(cx,cz,.75)}

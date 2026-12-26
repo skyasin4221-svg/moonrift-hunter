@@ -67,7 +67,7 @@ public class MainActivity extends Activity {
     return super.dispatchKeyEvent(e);
   }
   private static WebResourceResponse missing() { return new WebResourceResponse("text/plain", "utf-8", 404, "Not found", Collections.<String, String>emptyMap(), new java.io.ByteArrayInputStream(new byte[0])); }
-  private static String mime(String p) { return p.endsWith(".js") ? "text/javascript" : p.endsWith(".html") ? "text/html" : p.endsWith(".woff2") ? "font/woff2" : "application/octet-stream"; }
+  private static String mime(String p) { return p.endsWith(".js") ? "text/javascript" : p.endsWith(".html") ? "text/html" : p.endsWith(".woff2") ? "font/woff2" : p.endsWith(".mp3") ? "audio/mpeg" : "application/octet-stream"; }
 
   @Override public void onWindowFocusChanged(boolean focus) {
     super.onWindowFocusChanged(focus);

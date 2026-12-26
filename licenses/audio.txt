@@ -1,0 +1,9 @@
+Music, public domain (CC0), from FreePD (https://freepd.com, mirror https://github.com/0lhi/FreePD):
+calm1  Infinite Peace, Kevin MacLeod
+calm2  Magic in the Garden, Rafael Krux
+night  Midnight in the Green House, Kevin MacLeod
+fight  Evil Incoming, Kevin MacLeod
+boss   Strength of the Titans, Kevin MacLeod
+
+Nature recordings, public domain (CC0), from Freesound, by way of https://github.com/funcoder/omarchy-ambient:
+rain 466241 richwise, storm 369547 Sheyvan, wind 711106, birds 414098 and crickets 476672 felix.blume, waves 817075 SecureSubset, stream 722875 IceVFX
