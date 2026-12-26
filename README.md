@@ -1,8 +1,8 @@
 # Moonrift Hunter
 
-An open-world samurai action game that runs in the browser, on Windows and on Android. The island is shaped from real elevation data. Ten clockwork war machines guard the road north, and two more are hidden.
+You play Ren, in his Crescent armour. An open-world samurai action game that runs in the browser, on Windows and on Android. The island is shaped from real elevation data. Ten clockwork war machines guard the road north, and two more are hidden.
 
-A story in chapters with 24 main and 12 side missions, daily and short missions, training with Master Ren, a base to build and defend, animals to tame, festival games, and online play for two. Everything can be played alone or as a pair.
+A story in chapters with 24 main and 12 side missions, daily and short missions, training with Master Toru, a base to build and defend, animals to tame, festival games, and online play for two. There are 14 weapons to find and compare, three skill trees, changing weather, breakable pots and grass you can cut. Everything can be played alone or as a pair.
 
 ## Play
 Download `dist/Moonrift Hunter.html` and double-click it. It opens in Edge or Chrome.

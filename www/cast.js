@@ -1,4 +1,5 @@
 // Builds people from the sculpted meshes in cast-data.js, and paints their faces.
+// hRen is the player's own design: Ren in Crescent armour. save.classic brings back the armour that grows with its level.
 // Growth: heroFor(save) gives the mesh type for save.body ('he' or 'she') and save.armor (1 to 6).
 // Tint: makeChar(type).u.uTint.value.set('#7a2f2a') recolours only the main cloth and lacquer of that one person,
 // so two players can look different. Black (the default) leaves the outfit as it is. TINTS has colours that suit it.
@@ -16,7 +17,7 @@ function geometry(type,low){const key=type+(low?'L':'');if(geos[key])return geos
   if(low&&d.low){const l=geos[key]=new T.BufferGeometry();for(const q in g.attributes)l.setAttribute(q,g.attributes[q]);l.setIndex(new T.BufferAttribute(raw(d.low,Uint16Array),1));return l}return g}
 
 export const TINTS=['#000000','#7e2a22','#3c5a2c','#5a3a78','#8a6420','#23447e','#7a7468','#2e2c34'];
-export const heroFor=v=>{const a=v&&v.armor||1;return v&&v.body=='she'?a<3?'she1':'she3':a<3?'he1':a<5?'he2':'hero'};
+export const heroFor=v=>{const a=v&&v.armor||1;return v&&v.body=='she'?a<3?'she1':'she3':!(v&&v.classic)?'hRen':a<3?'he1':a<5?'he2':'hero'};
 
 // ---- faces: a 1024 px sheet covers 22 cm across and up from the chin of the sculpted head
 const S=1024,PX=S/.22,px=x=>S/2+x*PX,py=y=>S-y*PX,PI2=Math.PI*2;
@@ -29,7 +30,7 @@ const FACE={
   woman:{sk:'#e6b896',f:1,o:.12,ir:['#1c120c','#452b1a','#7a5232'],br:'#2c1e1a',lip:'#b85a4c',st:0,op:.95,bw:.85,n:13},
   smith:{sk:'#c08a68',f:0,o:.4,ir:['#1c1612','#4a3a28','#7d6444'],br:'#2c2622',lip:'#8c5040',st:.8,op:.84,bw:1.4,n:17},
   monk:{sk:'#d6a27c',f:0,o:.35,ir:['#1c120c','#3c271a','#6a482e'],br:'#3a2e28',lip:'#a0604c',st:.12,op:.78,bw:.8,n:19}};
-const HASFACE={hero:'he',he1:'he',he2:'he',she1:'she',she3:'she',master:'master',farmer:'farmer',woman:'woman',smith:'smith',monk:'monk'}; // raiders, lancers, archers and brutes wear masks
+const HASFACE={hRen:'he',hero:'he',he1:'he',he2:'he',she1:'she',she3:'she',master:'master',farmer:'farmer',woman:'woman',smith:'smith',monk:'monk'}; // raiders, lancers, archers and brutes wear masks
 const hex=(c,a)=>{const n=parseInt(c.slice(1),16);return`rgba(${n>>16},${n>>8&255},${n&255},${a})`};
 function draw(mode,F){const c=document.createElement('canvas');c.width=c.height=S;const x=c.getContext('2d'),war=mode=='war',shut=mode=='shut',W=F.f,O=F.o;let sd=F.n*7919;const R=()=>(sd=(sd*16807)%2147483647)/2147483647,rr=a=>(R()*2-1)*a;
   x.lineCap=x.lineJoin='round';x.fillStyle=hex(F.sk,.10);x.fillRect(0,0,S,S); // a faint veil keeps the small mip levels skin coloured

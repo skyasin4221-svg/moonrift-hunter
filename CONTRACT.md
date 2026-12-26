@@ -29,3 +29,9 @@ save.bag = {itemId: count} is the general inventory for new items (owner: base.j
 - `pace` changes only the number of lines drawn (LINES) to hold save.fps (60 or 120).
 - cineT is the boss entrance camera, finT the finishing blow. Both are off in co-op.
 - Controllers: padStep. Vibration: buzz(ms).
+
+## Weapons, skills, loot, village, Ren (0.5)
+- X.tn holds the numbers a weapon or skill may change (speed, reach, weight, crit...). arms.js owns it; X.fx is the effects list, a different thing.
+- arms.js: 14 weapons, skills and XP (save.arms, save.skill). loot.js: X.drop bursts, breakables, mown grass (X.MOWN, U.cut). village.js: weather, named villagers, settings (save.sky, look, pad, ui).
+- hRen in cast-data.js is the player's own character design. heroFor() returns it unless save.classic is set. view.js is the title screen viewer; it sets X.view, which replaces the game loop's drawing while open.
+- The teacher is Master Toru. His id in missions and X.ren are still 'ren' in code.

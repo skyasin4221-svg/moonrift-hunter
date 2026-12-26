@@ -1,4 +1,4 @@
-// Master Ren: the opening film, nine lessons, training montages, guidance and ranks. Plugs into game.js (see CONTRACT.md).
+// Master Toru: the opening film, nine lessons, training montages, guidance and ranks. Plugs into game.js (see CONTRACT.md).
 // Other modules can use his voice and the film player through X.ren.say and X.ren.film (see "shared" near the end).
 import {SOAK,COST} from './data.js';
 const PI=Math.PI;
@@ -94,7 +94,7 @@ let queue=[],line=null,lineT=0,quiet=0,clockT=0,gap=0;
 function show(who,t,film){const k=who+'|'+t;if(subE._k!==k){subE._k=k;subE.textContent='';if(who){const b=document.createElement('b');b.textContent=who;subE.append(b)}subE.append(t)}subE.classList.toggle('film',!!film);subE.classList.add('on')}
 const hush=()=>{line=null;lineT=0;subE.classList.remove('on')};
 // pri 0: guidance, 1: important guidance, 2: in a lesson (replaces what is on screen)
-function say(t,pri=0,delay=0,life=40,who='Master Ren'){if(!t)return;if(pri==2){queue=[];line=null;quiet=0}if(queue.length>3&&!pri)return;queue.push({t:''+t,pri,who,at:clockT+delay,end:clockT+delay+life})}
+function say(t,pri=0,delay=0,life=40,who='Master Toru'){if(!t)return;if(pri==2){queue=[];line=null;quiet=0}if(queue.length>3&&!pri)return;queue.push({t:''+t,pri,who,at:clockT+delay,end:clockT+delay+life})}
 const once=(k,t,pri,delay)=>{const d=X.save.training;if(!d||d.said[k])return false;d.said[k]=1;say(t,pri,delay);return true};
 const fighting=()=>X.foes.some(e=>e.alert&&e.state!='dead'&&(e.boss||X.dist(e,X.hero)<22));
 function voice(dt){clockT+=dt;const on=X.mode=='play'&&!F;if(line){lineT-=dt;if(lineT<=0&&!F){hush();quiet=gap}else if(!F)subE.classList.toggle('on',on);return}
@@ -186,10 +186,10 @@ const opening=()=>[
     cam:t=>{const[a,b]=at(BX,BZ,SEA+PI-.34,5.6-t*.18),y=g(BX,BZ),[c,d]=at(BX,BZ,SEA,2.6);return[a,y+.75,b,c,y+2.0,d]}},
   {d:4.6,tod:.93,line:'The sea kept you for a night. In the morning it gave you back.',wide:1.3,init(q){const p=q.p=at(BX,BZ,SEA,2.4);heroAt(...p,SEA+2.0,P.dead);flat(q)},step(t,k,dt,q){hp_(P.dead,20,dt);if(Math.random()<dt*9){const[a,b]=at(...q.p,rnd(0,6.28),rnd(.8,2.4));X.parts.add(a,g(a,b)+.15,b,0,.3,0,.8,.07,'#e8f4f8',0)}},
     cam:(t,k,q)=>{const[a,b]=at(...q.p,SEA+PI+.9-t*.05,3.6-t*.12),y=g(...q.p);return[a,y+1.3,b,q.p[0],y+.25,q.p[1]]}},
-  {d:5.4,tod:.96,who:'Master Ren',line:'Still breathing. Good. I brought a shovel, but I did not want to use it.',wide:1.45,init(q){const p=q.p=at(BX,BZ,SEA,2.4);heroAt(...p,SEA+2.0,P.dead);flat(q);const[c,d]=at(...p,SEA+PI,6.4);q.r=actor('master',c,d,SEA)},
+  {d:5.4,tod:.96,who:'Master Toru',line:'Still breathing. Good. I brought a shovel, but I did not want to use it.',wide:1.45,init(q){const p=q.p=at(BX,BZ,SEA,2.4);heroAt(...p,SEA+2.0,P.dead);flat(q);const[c,d]=at(...p,SEA+PI,6.4);q.r=actor('master',c,d,SEA)},
     step(t,k,dt,q){hp_(P.dead,20,dt);const r=q.r,D=hyp(r.x-q.p[0],r.z-q.p[1]);if(D>1.35){const v=2.1;r.x+=Math.sin(SEA)*v*dt;r.z+=Math.cos(SEA)*v*dt;r.ph+=dt*(3.2+v*1.6);drive(r,X.gait(r.ph,1,0,v,false),12,dt,v)}else{q.w=(q.w||0)+dt;drive(r,{...X.calm(t),spine:[.32,0,0],head:[.35,0,0],armR:[-.75+Math.sin(q.w*7)*.10,0,.05],foreR:[-.35,0,0],wpn:[1.2,0,0]},7,dt)}},
     cam:(t,k,q)=>{const[a,b]=at(...q.p,SEA+1.15,4.6),y=g(...q.p),[c,d]=at(...q.p,SEA+PI,.9);return[a,y+.7,b,c,y+.95,d]}},
-  {d:5.8,tod:.99,who:'Master Ren',line:'You swing like someone closing a door. I can fix that. Come to my dojo.',wide:1.35,init(q){heroAt(BX,BZ,SEA+PI,P.kneel);const[c,d]=at(BX,BZ,SEA+PI,1.7);q.r=actor('master',c,d,SEA)},
+  {d:5.8,tod:.99,who:'Master Toru',line:'You swing like someone closing a door. I can fix that. Come to my dojo.',wide:1.35,init(q){heroAt(BX,BZ,SEA+PI,P.kneel);const[c,d]=at(BX,BZ,SEA+PI,1.7);q.r=actor('master',c,d,SEA)},
     step(t,k,dt,q){hp_(t<3.2?{...P.kneel,head:[-.15,0,0]}:X.calm(t),5,dt);drive(q.r,t<3.4?{...X.calm(t),armL:[-1.15,0,-.1],foreL:[-.45,0,0],spine:[.18,0,0]}:{...X.calm(t),...P.talk},6,dt);if(t>3.4&&!q.b){q.b=1;X.sfx('bell')}},
     cam:t=>{const[a,b]=at(BX,BZ,SEA+PI/2+.65,3.9-t*.1),y=g(BX,BZ),[c,d]=at(BX,BZ,SEA+PI,.75);return[a,y+1.15,b,c,y+1.1,d]}}];
 function startOpening(){return film(opening(),()=>{const d=X.save.training,h=X.hero;d.open=1;X.world.tod=.02;h.hp=h.max=X.maxHp();const st=X.missions&&X.missions.active&&X.missions.active();if(!st)X.follow(D0);X.msg('Saltwind Cove',st?'Elder Sachi is waiting in the village':'Follow the wind to Windfold Dojo, or go your own way',4.2);say('Keep the little bell on your belt. When I speak, the wind carries it. '+(st?'Help Elder Sachi first. My dojo will still be there, and so will the sweeping.':'The dojo is north-east.'),1,4);X.store()})}
@@ -273,10 +273,10 @@ function drawStep(dt){if(!L||!K){X.control=null;return}const h=X.hero,e=L.e;K.t+
   else if(K.ph=='go'){const W=[.52,.46,.40][K.r]*[1.25,1,.92][X.save.diff??1]+(X.TOUCH?.04:0);ep=X.mix(M.s1,K.t/W*.46);if(K.rel)result(true,K.t.toFixed(2)+' s');else if(K.t>=W)result(false,'Too late')}
   else{const a=K.won?h:e;p=K.won?M.iai[2][1]:P.hurt;ep=K.won?(K.t>.35?P.kneel:P.hurt):M.s1[3][1];a.x+=(a===h?1:-1)*K.v*dt;K.v*=Math.exp(-dt*9);if(K.t>1.7){if(K.me>1||K.him>1){const ok=K.me>1;X.control=null;B_.classList.remove('tr-duel');X.film(false);hideCall();X.st(h,'move');e.state='hunt';if(ok)point();else lose('Enough. Your hands are thinking again.');return}K.r++;K.ph='set';K.t=0;K.fs=0;K.hT=0}}
   K.rel=false;h.y=g(h.x,h.z);drive(h,p,26,dt);e.duelPose=ep}
-function result(ok,t){const h=X.hero,e=L.e,a=ok?h:e,b=ok?e:h;K.won=ok;K.ph='end';K.t=0;K.v=ok?26:22;X.sfx(ok?'crit':'hurt');X.sfx('swing');X.stop(.12);X.slow(.6,.25);X.bump(.5);X.slash(a,3.4,2.6,1,.15,'#ffffff',1.2,.45);X.spark(b.x,b.y+1.2,b.z,26,ok?'#ffc24a':'#ff5a3a',7,.16);b.flash=1;call(t,ok?'#e6b04a':'#ff8a78',null,ok?'Your draw':'His draw');if(ok){K.me++;L.n=1;if(K.me<2)say(LINES.breath.p[0],2)}else{K.him++;say(LINES.breath.m[t=='Too soon'?0:1],2)}L.text=`You ${K.me}, Master Ren ${K.him}`;goal()}
+function result(ok,t){const h=X.hero,e=L.e,a=ok?h:e,b=ok?e:h;K.won=ok;K.ph='end';K.t=0;K.v=ok?26:22;X.sfx(ok?'crit':'hurt');X.sfx('swing');X.stop(.12);X.slow(.6,.25);X.bump(.5);X.slash(a,3.4,2.6,1,.15,'#ffffff',1.2,.45);X.spark(b.x,b.y+1.2,b.z,26,ok?'#ffc24a':'#ff5a3a',7,.16);b.flash=1;call(t,ok?'#e6b04a':'#ff8a78',null,ok?'Your draw':'His draw');if(ok){K.me++;L.n=1;if(K.me<2)say(LINES.breath.p[0],2)}else{K.him++;say(LINES.breath.m[t=='Too soon'?0:1],2)}L.text=`You ${K.me}, Master Toru ${K.him}`;goal()}
 function drawCam(dt,cam,look){const y=g(CX,CZ),v=X.W()<X.H(),k=v?1.6:1,z=K&&K.ph=='wait'?Math.min(1,K.t/3)*.5:0;cam.position.set(CX+(v?.1:.5),y+(v?1.7:1.05),CZ+(5.4-z)*k);look.set(CX,y+1.15,CZ);cam.lookAt(look)}
 
-// ---------- Master Ren at the dojo
+// ---------- Master Toru at the dojo
 let ren=null;const RX=CX-1.2,RZ=CZ-2.2;
 function dropRen(){if(ren){X.scene.remove(ren.c.g);ren.c.dispose();ren=null}}
 function renStep(dt){const h=X.hero,d=hyp(RX-h.x,RZ-h.z);if(d>78||L||F||X.boss){dropRen();return}if(!ren){if(d>62)return;ren={c:X.makeChar('master'),yaw:.2,t:0};X.scene.add(ren.c.g);ren.c.g.position.set(RX,g(RX,RZ),RZ)}
@@ -284,7 +284,7 @@ function renStep(dt){const h=X.hero,d=hyp(RX-h.x,RZ-h.z);if(d>78||L||F||X.boss){
   X.setPose(r.c,p,rate,dt);X.cloth(r.c,0,0,0,0,.35,dt);if(ready()&&Math.random()<dt*7)X.parts.add(RX+rnd(-.5,.5),g(RX,RZ)+rnd(1.9,2.6),RZ+rnd(-.5,.5),0,.5,0,1.1,.11,'#e6b04a',0,.4)}
 const opens=n=>n.open?`Opens when ${X.BOSS[n.open-1].name} is broken`:'Ready now',when=n=>ready()?'Ready now':opens(n),plus=l=>`+${l.hp} health, +${Math.round(l.pw*100)}% damage`,toDojo=()=>$('goal').textContent.startsWith(D0.name);
 function talk(){const d=X.save.training,b=Math.min(10,X.beaten()),T_=TALKS[b],i=d.tk&&d.tk[0]==b?(d.tk[1]+1)%T_.length:0,n=next();if(toDojo())X.setTrack(null);const ln=d.met?T_[i]:'You found it. Good. The wind is a better guide than I am, and it talks less.';if(d.met)d.tk=[b,i];d.met=1;
-  X.menu(`<h2>Master Ren</h2><p>${ln}</p>${n?`<div class="row"><div><h3>${n.name}</h3><small>${n.sum}</small><small>${ready()?plus(n):opens(n)}</small></div>${ready()?'<button class="go" id="trB">Begin</button>':''}</div>`:'<p>There are no lessons left. There is always sweeping.</p>'}<br>${lv()?'<button class="go alt" id="trP">Practise a lesson</button>':''}<button class="go alt" id="ok">Leave</button>`,{trB:()=>{X.close();begin(lv())},trP:practise,ok:X.close})}
+  X.menu(`<h2>Master Toru</h2><p>${ln}</p>${n?`<div class="row"><div><h3>${n.name}</h3><small>${n.sum}</small><small>${ready()?plus(n):opens(n)}</small></div>${ready()?'<button class="go" id="trB">Begin</button>':''}</div>`:'<p>There are no lessons left. There is always sweeping.</p>'}<br>${lv()?'<button class="go alt" id="trP">Practise a lesson</button>':''}<button class="go alt" id="ok">Leave</button>`,{trB:()=>{X.close();begin(lv())},trP:practise,ok:X.close})}
 function practise(){const S=LESSONS.slice(0,lv());X.menu(`<h2>Practise</h2><p>No new bonus, only the pleasure of my company.</p>${S.map((l,i)=>`<div class="row"><div><h3>${l.name}</h3><small>${l.sum}</small></div><button class="go" id="trP${i}">Practise</button></div>`).join('')}<br><button class="go alt" id="ok">Leave</button>`,{ok:X.close,...Object.fromEntries(S.map((l,i)=>['trP'+i,()=>{X.close();begin(i,true)}]))})}
 function page(){const[h,p]=bonus(lv()),n=next();X.menu(`<h2>${RANK[lv()]}</h2><p>${lv()} of 9 lessons learned. ${lv()?`Your training gives you +${h} health and +${Math.round(p*100)}% damage.`:'Each one makes you stronger for good.'}</p>${n?`<p>Next: ${n.name}. ${when(n)}.</p>`:'<p>You know everything he knows. He denies it.</p>'}<div class="tr-l">${LESSONS.map((l,i)=>`<div class="${i<lv()?'on':''}">${l.name}<span>${i<lv()?plus(l):i==lv()?when(l):'After '+(l.open?X.BOSS[l.open-1].name:LESSONS[i-1].name)}</span></div>`).join('')}</div><button class="go" id="trF">Follow the wind to the dojo</button><button class="go alt" id="ok">Back</button>`,{trF:()=>{X.close();X.follow(D0)},ok:X.close})}
 
@@ -303,14 +303,14 @@ function guide(dt){const h=X.hero,s=X.save,d=s.training;tick-=dt;if(h.state=='de
 
 // ---------- shared: other modules may use his voice and the film player.
 // say(text,{who,pri 0|1|2,delay,life}). film(shots,done(finishedOrSkipped)) -> false when one cannot start now. X.ren is also the renderer, so these are added to it.
-const shared={say:(t,o={})=>say(t,o.pri??1,o.delay||0,o.life||40,o.who===undefined?'Master Ren':''+o.who),film,skip:()=>{if(F)stopFilm(true)},hush(){queue=[];hush()},get busy(){return !!(F||L)},get rank(){return RANK[lv()]},actor,mesh,drive,heroAt,lie:flat,at,calm:X.calm};
+const shared={say:(t,o={})=>say(t,o.pri??1,o.delay||0,o.life||40,o.who===undefined?'Master Toru':''+o.who),film,skip:()=>{if(F)stopFilm(true)},hush(){queue=[];hush()},get busy(){return !!(F||L)},get rank(){return RANK[lv()]},actor,mesh,drive,heroAt,lie:flat,at,calm:X.calm};
 X.ren=X.ren||{};Object.defineProperties(X.ren,Object.getOwnPropertyDescriptors(shared));
 
 return{
   hp:()=>bonus(lv())[0],power:()=>1+bonus(lv())[1],
   saveHero:()=>{if(!L)return false;if(L.ph=='go')lose('Stop. You are done for now. Breathe.');return true},
-  near(add){if(ren&&!L&&!F)add(RX,RZ,ready()?'Train with Master Ren':'Talk to Master Ren',talk,3.4)},
-  menu:()=>L?[{label:'Leave the lesson',fn:quit}]:[{label:'Master Ren',fn:page}],
+  near(add){if(ren&&!L&&!F)add(RX,RZ,ready()?'Train with Master Toru':'Talk to Master Toru',talk,3.4)},
+  menu:()=>L?[{label:'Leave the lesson',fn:quit}]:[{label:'Master Toru',fn:page}],
   step(dt){const s=X.save;if(!s.training)s.training={done:0,open:s.x==null&&!s.met&&!X.beaten()?0:1,said:{},met:0};const d=s.training;
     if(seen!==s){seen=s;d.said??={};queue=[];hush();wasDead=false;wait=0;if(d.open&&d.done<3&&!X.beaten()&&!s.met&&!X.missions)X.setTrack(D0)}
     if(!d.open&&!F){wait+=dt;if(X.boss||s.met)d.open=1;else if(s.diffChosen||wait>1)startOpening()}
