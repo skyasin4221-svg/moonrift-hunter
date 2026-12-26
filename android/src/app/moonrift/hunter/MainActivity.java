@@ -3,6 +3,9 @@ package app.moonrift.hunter;
 import android.app.Activity;
 import android.os.Build;
 import android.os.Bundle;
+import android.view.Display;
+import android.view.InputDevice;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.webkit.*;
@@ -22,7 +25,9 @@ public class MainActivity extends Activity {
       p.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
       getWindow().setAttributes(p);
     }
+    fastest();
     web = new WebView(this);
+    if (Build.VERSION.SDK_INT >= 35) web.setRequestedFrameRate(120f);
     web.setBackgroundColor(0xff071a20);
     web.setOverScrollMode(View.OVER_SCROLL_NEVER);
     WebSettings s = web.getSettings();
@@ -45,6 +50,21 @@ public class MainActivity extends Activity {
     });
     setContentView(web);
     web.loadUrl("https://" + HOST + "/index.html");
+  }
+  /** Asks for the screen's fastest refresh rate at the resolution in use (120 Hz on recent Galaxy phones). */
+  private void fastest() {
+    Display d = getWindowManager().getDefaultDisplay();
+    Display.Mode now = d.getMode(), best = now;
+    for (Display.Mode m : d.getSupportedModes())
+      if (m.getPhysicalWidth() == now.getPhysicalWidth() && m.getPhysicalHeight() == now.getPhysicalHeight() && m.getRefreshRate() > best.getRefreshRate()) best = m;
+    WindowManager.LayoutParams p = getWindow().getAttributes();
+    p.preferredDisplayModeId = best.getModeId();
+    getWindow().setAttributes(p);
+  }
+  /** Controller buttons go to the game only, so B does not also act as Back. */
+  @Override public boolean dispatchKeyEvent(KeyEvent e) {
+    if (KeyEvent.isGamepadButton(e.getKeyCode()) && e.isFromSource(InputDevice.SOURCE_GAMEPAD)) { web.dispatchKeyEvent(e); return true; }
+    return super.dispatchKeyEvent(e);
   }
   private static WebResourceResponse missing() { return new WebResourceResponse("text/plain", "utf-8", 404, "Not found", Collections.<String, String>emptyMap(), new java.io.ByteArrayInputStream(new byte[0])); }
   private static String mime(String p) { return p.endsWith(".js") ? "text/javascript" : p.endsWith(".html") ? "text/html" : p.endsWith(".woff2") ? "font/woff2" : "application/octet-stream"; }

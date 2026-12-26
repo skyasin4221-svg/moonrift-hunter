@@ -32,7 +32,9 @@ const tex=(d,type)=>{const t=new T.DataTexture(d,W,H,T.RGBAFormat,type);t.minFil
 const swap=(s,o)=>{for(const k in o){const a='#include <'+k+'>';s=s.replace(a,o[k].replace('@',a))}return s};
 const NOFLIP='vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;';
 
-export async function makeIsle(scene,q){
+export async function makeIsle(scene,q,hi=false){
+  // Cinematic: the day sun sits lower and warmer, so shadows are long and the light rakes across the grass
+  if(hi)for(const s of SKY)if(!s.st){s.dir=[-.70,.40,.56];s.sun=C('#ffdfa6');s.si=3.9;s.ai=1.62;s.hz=C('#f0e6cf');s.fog=C('#bcd2d4')}
   seed=7;const [a,b,c]=await Promise.all([png(I.hp),png(I.cp),png(I.dp)]);
   for(let i=0;i<W*H;i++){hgt[i]=(a[i*4]*256+a[i*4+1])/65535*110-20;path[i]=a[i*4+2]/255;forest[i]=b[i*4]/255;field[i]=b[i*4+1]/255;rock[i]=b[i*4+2]/255;wat[i]=c[i*4]/255;site[i]=c[i*4+1]/255}
   const cells=(x,z,r,f)=>{for(let j=Math.max(0,Math.floor((z-r+Z0)/S));j<=Math.min(H-1,Math.ceil((z+r+Z0)/S));j++)for(let i=Math.max(0,Math.floor((x-r+X0)/S));i<=Math.min(W-1,Math.ceil((x+r+X0)/S));i++){const d=hyp(i*S-X0-x,j*S-Z0-z);if(d<=r)f(j*W+i,d)}};
@@ -70,7 +72,7 @@ export async function makeIsle(scene,q){
       float fc=smoothstep(.25,.75,N(vec2(u*22.+v.y*3.,v.y*9.+f)));vec3 mc=mix(mix(fogC,top,.42-f*.05)*mix(.86,.74,f),mix(fogC,sunC,.35)*mix(.95,.88,f),fc*.38);mc=mix(fogC,mc,smoothstep(-.005,.05,v.y)*.75+.12);c=mix(c,mc,in_);}
     c=mix(c,c*vec3(1.5,.45,.38)+vec3(.10,0.,0.),red*.65);if(v.y<0.)c=mix(fogC,c,.4);gl_FragColor=vec4(c,1.);${OUT}}`}));sky.renderOrder=-9;sky.frustumCulled=false;scene.add(sky);
   scene.fog=new T.FogExp2('#fff',.001);
-  const SR_=[24,28,32][q],SMAP=[1024,1024,2048][q],hemi=new T.HemisphereLight('#fff','#444',1),sun=new T.DirectionalLight('#fff',3);sun.castShadow=true;sun.shadow.mapSize.set(SMAP,SMAP);const sc=sun.shadow.camera;sc.left=sc.bottom=-SR_;sc.right=sc.top=SR_;sc.near=1;sc.far=150;sun.shadow.bias=-.0015;sun.shadow.normalBias=.09;sun.shadow.radius=q>1?1.6:1.2;scene.add(hemi,sun,sun.target);
+  const SR_=hi?40:[24,28,32][q],SMAP=hi?4096:[1024,1024,2048][q],hemi=new T.HemisphereLight('#fff','#444',1),sun=new T.DirectionalLight('#fff',3);sun.castShadow=true;sun.shadow.mapSize.set(SMAP,SMAP);const sc=sun.shadow.camera;sc.left=sc.bottom=-SR_;sc.right=sc.top=SR_;sc.near=1;sc.far=150;sun.shadow.bias=-.0015;sun.shadow.normalBias=.09;sun.shadow.radius=q>1?1.6:1.2;scene.add(hemi,sun,sun.target);
   const lamps=[0,1].map(()=>{const l=new T.PointLight('#ff9a4a',0,16,1.7);scene.add(l);return l}),lampPos=[];
 
   // ---- terrain in chunks with skirts and levels of detail
@@ -131,7 +133,7 @@ export async function makeIsle(scene,q){
     const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setIndex(ix);g.computeBoundingSphere();addW(g,new T.Float32BufferAttribute(A,3))}
 
   // ---- grass: tiles of blades, three densities. A blade keeps its rank, so thinning with distance is smooth and tiles never pop
-  const TS=6,GN=[2000,4900,8200][q],GR=[30,62,92][q],GD=[6.5,9.5,12][q],LODN=[1,.52,.20,.065],cap=[60,110,260,760];
+  const TS=6,GN=hi?11000:[2000,4900,8200][q],GR=[30,62,92][q],GD=hi?14.5:[6.5,9.5,12][q],LODN=[1,.52,.20,.065],cap=[60,110,260,760];
   const gm=new T.MeshLambertMaterial({side:T.DoubleSide});gm.onBeforeCompile=s=>{uni(s);
     s.vertexShader=VS+'attribute vec4 bs;attribute vec2 bv;attribute vec3 tl;uniform sampler2D nt,ct,hm,cm,sm;uniform float t,gust,star;uniform vec2 wind;uniform vec3 hero;varying vec3 vC;varying float vD;\n'+MUV+PAINT+SHADE+swap(s.vertexShader,{beginnormal_vertex:`
       vec2 o=bs.xy;o=tl.z<1.?o:tl.z<2.?vec2(-o.y,o.x):tl.z<3.?-o:vec2(o.y,-o.x);vec2 b=tl.xy+o,u=muv(b);vec4 hh=textureLod(hm,u,0.),m=textureLod(cm,u,0.),sh=textureLod(sm,suv(b),0.);float g=hh.r;
@@ -301,10 +303,10 @@ vT=fx.y;vec3 lf=mix(ic*ic*vec3(.34,.46,.60)+ic*vec3(.02,.05,.06)+ic*min(ic.r,min
 
 
   // ---- hand the plants to the graphics card, cell by cell
-  const smT=new T.CanvasTexture(sv);smT.flipY=false;smT.generateMipmaps=true;smT.minFilter=T.LinearMipmapLinearFilter;smT.anisotropy=4;U.sm.value=smT;
+  const smT=new T.CanvasTexture(sv);smT.flipY=false;smT.generateMipmaps=true;smT.minFilter=T.LinearMipmapLinearFilter;smT.anisotropy=hi?16:4;U.sm.value=smT;
   const m4=new T.Matrix4(),qq=new T.Quaternion(),eu=new T.Euler(0,0,0,'YXZ'),vs=new T.Vector3(),vp=new T.Vector3();
   for(const k of kinds){const N=k.it.length,cm=new Map();for(const t of k.it){const c=((t[0]+X0)/CELL|0)+((t[2]+Z0)/CELL|0)*1000;if(!cm.has(c))cm.set(c,[]);cm.get(c).push(t)}k.M=new Float32Array(N*16);k.C=new Float32Array(N*3);k.cells=[];let o=0;for(const l of cm.values()){let y0=1e9,y1=-1e9,cx=0,cz=0;const st=o;for(const t of l){m4.compose(vp.set(t[0],t[1],t[2]),qq.setFromEuler(eu.set(t[8],t[3],t[9])),vs.set(t[4],t[4]*t[10],t[4])).toArray(k.M,o*16);k.C[o*3]=t[5];k.C[o*3+1]=t[6];k.C[o*3+2]=t[7];o++;y0=Math.min(y0,t[1]);y1=Math.max(y1,t[1]+(k.lod?10:k.n=='stack'?14:3));cx+=t[0];cz+=t[2]}cx/=l.length;cz/=l.length;let r=0;for(const t of l)r=Math.max(r,hyp(t[0]-cx,t[2]-cz));k.cells.push({s:new T.Sphere(new T.Vector3(cx,(y0+y1)/2,cz),hyp(r+(k.lod?4:k.n=='stack'?6:1.5),(y1-y0)/2)),o:st,n:l.length})}k.it=null;
-    const full=Math.min(N,k.lod?1e9:[2500,5000,9000][q]);k.m=k.geos.map((g,l)=>{const n=Math.max(1,k.lod?Math.min(N,[260,900,3000][l]):full),m=new T.InstancedMesh(g,k.rock?rockMat(k.D):leafMat(k.D,k.pl===0?0:1),n);m.instanceColor=new T.InstancedBufferAttribute(new Float32Array(n*3),3);m.instanceMatrix.setUsage(T.DynamicDrawUsage);m.instanceColor.setUsage(T.DynamicDrawUsage);m.count=0;m.frustumCulled=false;m.castShadow=!!k.cast&&q>0&&l==0&&!k.lod;m.receiveShadow=l==0&&k.D>40;scene.add(m);return m});
+    const full=Math.min(N,k.lod?1e9:hi?15000:[2500,5000,9000][q]);k.m=k.geos.map((g,l)=>{const n=Math.max(1,k.lod?Math.min(N,[260,900,3000][l]):full),m=new T.InstancedMesh(g,k.rock?rockMat(k.D):leafMat(k.D,k.pl===0?0:1),n);m.instanceColor=new T.InstancedBufferAttribute(new Float32Array(n*3),3);m.instanceMatrix.setUsage(T.DynamicDrawUsage);m.instanceColor.setUsage(T.DynamicDrawUsage);m.count=0;m.frustumCulled=false;m.castShadow=!!k.cast&&q>0&&l==0&&!k.lod;m.receiveShadow=l==0&&k.D>40;scene.add(m);return m});
     // near trees cast the shadow of their simpler model: the twin has instances only while the shadow map is drawn
     if(k.lod&&k.cast&&q>0){const a=k.m[0],t=new T.InstancedMesh(k.geos[1],a.material,1);t.instanceMatrix=a.instanceMatrix;t.instanceColor=a.instanceColor;t.count=0;t.castShadow=true;t.frustumCulled=false;t.onBeforeShadow=()=>{t.count=a.count};t.onAfterShadow=()=>{t.count=0};scene.add(t)}}
   const tiles=[];for(let z=-Z0+TS/2;z<Z0;z+=TS)for(let x=-X0+TS/2;x<X0;x+=TS){let t=-99;for(const a of[-3,0,3])for(const b of[-3,0,3])t=Math.max(t,samp(hgt,x+a,z+b));if(t<1.6)continue;tiles.push([x,z,samp(hgt,x,z),(rnd()*4|0)+.5])}
@@ -346,7 +348,7 @@ vT=fx.y;vec3 lf=mix(ic*ic*vec3(.34,.46,.60)+ic*vec3(.02,.05,.06)+ic*min(ic.r,min
       // the shadow box moves in whole texels so edges stay still
       const D=U.sunD.value.set(...a.dir).lerp(vp.set(...b.dir),k).normalize(),px=SR_*2/SMAP;right.set(0,1,0).cross(D).normalize();upv.crossVectors(D,right);cv3.set(hero.x,hero.y,hero.z);vp.set(hero.x-cam.position.x,0,hero.z-cam.position.z).normalize();cv3.addScaledVector(vp,SR_*.25);const r_=Math.round(cv3.dot(right)/px)*px,u_=Math.round(cv3.dot(upv)/px)*px,d_=cv3.dot(D);sun.target.position.set(0,0,0).addScaledVector(right,r_).addScaledVector(upv,u_).addScaledVector(D,d_);sun.position.copy(sun.target.position).addScaledVector(D,70);
       U.cam.value.copy(cam.position).addScaledVector(vp,14);U.hero.value.set(hero.x,hero.y,hero.z);sky.position.copy(cam.position);sea.position.x=cam.position.x;sea.position.z=cam.position.z;cull(cam,hero);flies.visible=U.star.value<.6;glows.visible=U.star.value>.4;
-      const E=[.5,.8,1.1][q];for(const m of chunks){const d=hyp(m.userData.c[0]-cam.position.x,m.userData.c[1]-cam.position.z);m.geometry.index=idx[d<95*E?0:d<200*E?1:d<420*E?2:3]}for(const m of props){const c=m.userData.c,d=hyp(c[0]-cam.position.x,c[1]-cam.position.z);m.visible=d<[230,360,460][q]+c[2];m.castShadow=q>0&&hyp(c[0]-hero.x,c[1]-hero.z)<SR_*1.3+c[2]}for(const n of nodes)n.m.visible=!n.off&&hyp(n.x-cam.position.x,n.z-cam.position.z)<(q?130:80);
+      const E=hi?1.6:[.5,.8,1.1][q];for(const m of chunks){const d=hyp(m.userData.c[0]-cam.position.x,m.userData.c[1]-cam.position.z);m.geometry.index=idx[d<95*E?0:d<200*E?1:d<420*E?2:3]}for(const m of props){const c=m.userData.c,d=hyp(c[0]-cam.position.x,c[1]-cam.position.z);m.visible=d<(hi?650:[230,360,460][q])+c[2];m.castShadow=q>0&&hyp(c[0]-hero.x,c[1]-hero.z)<SR_*1.3+c[2]}for(const n of nodes)n.m.visible=!n.off&&hyp(n.x-cam.position.x,n.z-cam.position.z)<(q?130:80);
       let n0=null,n1=null,e0=900,e1=900;for(const p of lampPos){const e=(p.x-hero.x)**2+(p.z-hero.z)**2;if(e<e0){n1=n0;e1=e0;n0=p;e0=e}else if(e<e1){n1=p;e1=e}}lamps.forEach((l,i)=>{const p=i?n1:n0,e=i?e1:e0;if(p){l.position.copy(p);l.intensity=(1.5+U.star.value*44)*(1-e/900)*(1+.08*Math.sin(time.value*11+i*2))}else l.intensity=0})}};
   const RD=C('#7a2018');return w}
 

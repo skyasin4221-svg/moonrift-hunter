@@ -1,0 +1,16 @@
+from g1 import *
+SV=dict(x=-175,z=580,met=1,diffChosen=True,blade=2,armor=5,tod=.12,q=1,training={'done':3,'open':1,'said':{}})
+with sync_playwright() as p:
+    b=p.chromium.launch(args=['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist'])
+    # Galaxy S26 Ultra: 1440x3120 screen, landscape, dpr 3.5
+    c=b.new_context(viewport={'width':891,'height':411},device_scale_factor=3.5,has_touch=True,is_mobile=True);pg=c.new_page();pg.set_default_timeout(200000);er=[]
+    pg.on('pageerror',lambda e:er.append(str(e)+(e.stack or '')[:300]));pg.on('console',lambda m:er.append(m.text[:300]) if m.type=='error' else None)
+    pg.add_init_script("""const G=WebGL2RenderingContext.prototype,o=G.getParameter;G.getParameter=function(n){return n==37446?'Adreno (TM) 840':o.call(this,n)};window.PADS=[];Object.defineProperty(navigator,'getGamepads',{value:()=>window.PADS});window.VIB=[];Object.defineProperty(navigator,'vibrate',{value:n=>{VIB.push(n);return true}});if(!localStorage['%s'])localStorage['%s']=JSON.stringify(%s);let _g;Object.defineProperty(window,'game',{get(){return _g},set(v){v.hold=true;v.blind=true;_g=v}})"""%(KEY,KEY,json.dumps(SV)))
+    pg.goto(url);pg.wait_for_function("window.game&&!document.getElementById('load')");J=pg.evaluate
+    print('quality',J("game.X.save.q"),'canvas',J("[document.getElementById('c').width,document.getElementById('c').height]"))
+    pg.evaluate("document.getElementById('start').click()");J("()=>{for(let i=0;i<150;i++){if(game.X.ren.busy)game.X.ren.skip();game.tick(1/30)}}")
+    J("()=>{game.blind=false;game.tick(1/60);game.tick(1/60)}");pg.screenshot(path='s26a.png')
+    print('combat',J("""()=>{const g=game,h=g.s.hero,c=g.s.sites.filter(q=>q.kind=='camp')[0];g.blind=true;for(const e of[...g.s.foes])g.X.removeFoe(e);const a=g.X.spawnMan('raider',h.x+.2,h.z+1.9,null);a.alert=true;a.state='hunt';a.cd=9;a.hp=1;a.max=90;h.yaw=0;let n=0;for(let i=0;i<20;i++){g.look(Math.PI+.2,.14);g.tick(1/60)}while(a.state!='dead'&&n<400){if(n%50==0)g.press('atk');g.tick(1/60);n++}for(let i=0;i<34;i++)g.tick(1/60);g.blind=false;g.tick(1/60);g.tick(1/60);return [a.state,n,VIB.length]}"""));pg.screenshot(path='s26b.png')
+    print('pace',J("""()=>{const P=game.X.paceTest;if(!P)return'none';const o=[];for(let i=0;i<60*12;i++)P(1/38);o.push(document.getElementById('c').height);for(let i=0;i<60*60;i++)P(1/60);o.push(document.getElementById('c').height);return o}"""))
+    print('pad',J("""()=>{const mk=(ax,bt)=>({connected:true,mapping:'standard',axes:ax,buttons:Array.from({length:17},(_,i)=>({pressed:bt.includes(i),value:bt.includes(i)?1:0}))}),P=game.X.padTest,h=game.s.hero,g=game,o={};g.blind=true;for(let i=0;i<90;i++)g.tick(1/60);const x=h.x,z=h.z;for(let i=0;i<60;i++){PADS=[mk([0,-1,0,0],[])];P(1/60);g.tick(1/60)}o.walk=Math.round(Math.hypot(h.x-x,h.z-z)*10)/10;PADS=[mk([0,0,0,0],[2])];P(1/60);g.tick(1/60);o.atk=h.state;PADS=[mk([0,0,0,0],[])];P(1/60);for(let i=0;i<60;i++)g.tick(1/60);PADS=[mk([0,0,0,0],[4])];P(1/60);g.tick(1/60);o.block=h.block;PADS=[mk([0,0,0,0],[9])];P(1/60);o.pause=g.s.mode;PADS=[mk([0,0,0,0],[])];P(1/60);PADS=[mk([0,0,0,0],[1])];P(1/60);o.back=g.s.mode;PADS=[mk([0,0,0,0],[9])];P(1/60);return o}"""))
+    pg.screenshot(path='s26c.png');print(pg.locator('#pb').inner_text()[-620:]);print(er);b.close()

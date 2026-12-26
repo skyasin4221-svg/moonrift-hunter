@@ -23,3 +23,9 @@ Fighting (changed 25 Dec): slow, heavy and precise by default (save.feel 0), wit
 X.net.on (bool, connected), X.net.host (bool), X.net.name, X.net.friend ({x,y,z,yaw,name,c} or null), X.net.send(kind, data), X.net.listen(kind, fn) -> function that stops listening. Plain JSON under 4 KB; it comes from another person's machine, so check every field. on.body event: save.body changed.
 ## Items shared by several modules
 save.bag = {itemId: count} is the general inventory for new items (owner: base.js; use X.bag?.add(id, n), X.bag?.has(id, n), X.bag?.take(id, n) and check they exist). Old resources (coins, bamboo, iron, silk, jade, embers, kunai, rice) stay on save directly and are also accepted by X.bag. Module order: training, missions, base, fun, pets, coop.
+
+## Cinematic graphics (save.q 4)
+- Flagship phones start here (FLAG in game.js). post.js adds contact shade, sun shafts, lens blur and a film grade; isle.js takes `hi` for a lower sun, 4096 shadows and thicker grass.
+- `pace` changes only the number of lines drawn (LINES) to hold save.fps (60 or 120).
+- cineT is the boss entrance camera, finT the finishing blow. Both are off in co-op.
+- Controllers: padStep. Vibration: buzz(ms).
